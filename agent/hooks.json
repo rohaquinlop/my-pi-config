@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "hooks": [
+    {
+      "id": "deepseek-model-sync",
+      "event": "sessionStart",
+      "command": "\"${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}/bin/sync-deepseek-models.py\"",
+      "timeoutMs": 20000
+    }
+  ]
+}
