@@ -29,6 +29,7 @@ This repository contains global Pi agent settings, instructions, extensions, ski
     │   ├── herdr-agent-state.ts              # Vendor-managed herdr integration (do not edit)
     │   ├── register-agents.ts                # Injects subagent delegation guidance
     │   ├── pi-hooks.ts                       # Shell-command lifecycle hooks (hooks.json)
+    │   ├── deepseek-balance.ts               # DeepSeek account balance in the footer
     │   ├── agents/                           # Agent definitions (override pi-subagents built-ins)
     │   │   ├── planner.md                    # Implementation planning
     │   │   ├── reviewer.md                   # Code and plan review
@@ -42,11 +43,13 @@ This repository contains global Pi agent settings, instructions, extensions, ski
     │   └── deepseek-cache/                   # Cache telemetry written by pi-deepseek-cache (gitignored)
     │
     ├── skills/                               # Loaded on demand by intent
+    │   ├── bro/                 SKILL.md     # Restate the last message in plain language
     │   ├── create-pr/           SKILL.md     # PR creation with generated title/body
     │   ├── git-commit/          SKILL.md     # Conventional Commits workflow
     │   ├── hallmark/            SKILL.md     # Anti-AI-slop design guidance
     │   ├── handoff/             SKILL.md     # Compact conversation into handoff document
     │   ├── init/                SKILL.md     # Scan project and generate AGENTS.md
+    │   ├── inline-review/       SKILL.md     # Post inline PR review comments
     │   ├── plan-clarifier/      SKILL.md     # Plan clarification with multiple-choice UI
     │   └── release-notes/       SKILL.md     # Generate release notes via gh release
     │
@@ -70,6 +73,7 @@ This repository contains global Pi agent settings, instructions, extensions, ski
 | `web-research/` | npm package registering 3 tools: `web_search` (Brave Search / DuckDuckGo fallback), `web_fetch` (URL → Markdown via Readability), `web_research` (search + fetch top sources → research bundle). |
 | `pdf-reader/` | npm package registering `read_pdf` tool — extracts text from PDFs with page selection, max-page limit, and truncation with temp-file fallback. |
 | `pi-hooks.ts` | Declarative shell-command hooks for pi's lifecycle: `preToolUse` (block/mutate), `postToolUse` (report), `userPromptSubmit` (block/inject), `sessionStart`, `sessionEnd`. Config in `~/.pi/agent/hooks.json` (global) and `.pi/hooks.json` (project). See [Pi Hooks](#pi-hooks) below. |
+| `deepseek-balance.ts` | Shows the DeepSeek account balance in the footer when a DeepSeek model is active. Reads `auth.json` or `DEEPSEEK_API_KEY`, throttled to one request per minute. |
 
 ### Pi Hooks
 
@@ -237,7 +241,7 @@ silently and Pi behavior is unchanged. The package's own end-to-end check is
 
 ## Important notes
 
-- `agent/sessions/`, `agent/node_modules/`, `agent/auth.json`, `agent/MEMORY.md`, `agent/trust.json`, `agent/models-store.json`, and `agent/skill-scout.json` are gitignored (per-machine state/secrets).
+- `agent/sessions/`, `agent/node_modules/`, `agent/auth.json`, `agent/MEMORY.md`, `agent/trust.json`, `agent/models-store.json`, `agent/models.json`, and `agent/skill-scout.json` are gitignored (per-machine state/secrets). `agent/models.json` is the DeepSeek model sync output; the `deepseek-model-sync` hook regenerates it at session start.
 - `agent/settings.json` is **not** tracked — it accumulates per-machine provider/model state. The tracked file is `agent/settings.template.json`, which holds only the portable subset (theme, thinking level, `packages`, retry policy) and deliberately pins **no** provider or model. `bootstrap.sh` copies it to `settings.json` on a fresh clone; pick a provider with `/login` and a model with `/model`.
 - pi does **not** auto-install the packages named in `settings.json` — it only resolves them from disk. `bootstrap.sh` runs `pi install` for each one; without that step the subagent runtime is missing and every `subagent` dispatch fails.
 - `agent/pi-subagents.config.json` **is** tracked — it holds the model tiers and no secrets. It lives here rather than in the package's own `config.json` because that path is inside `node_modules` and gets replaced on every update (requires pi-subagents ≥ 0.6.1).
