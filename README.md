@@ -143,15 +143,55 @@ worth its spawn cost only when it absorbs high-volume output the main agent woul
 otherwise carry — an unbounded search, an unfamiliar dependency chain. Nothing is
 blocked, and the routing hint explicitly defers to doing small work directly.
 
+### LED Status Indicator
+
+`pi-led-status` (git package) blinks the ThinkPad mic-mute LED while Pi works:
+medium while running, fast when Pi needs input, slow for 12 s when a turn
+finishes. It calls `sudo -n /usr/local/bin/led-notify <state>`; the driver
+lives at [rohaquinlop/led-notify](https://github.com/rohaquinlop/led-notify)
+(MIT) and needs a one-time root install, because the LED sysfs attributes are
+root-owned.
+
+Run the installer as your normal user (it calls sudo itself):
+
+```bash
+./agent/bin/install-led-notify.sh
+```
+
+The wrapper clones or pulls the driver into the gitignored
+`agent/var/led-notify/`, then runs its installer. That installer puts the
+driver at `/usr/local/bin/led-notify`, writes an argument-restricted
+`/etc/sudoers.d/led-notify` validated with `visudo -c`, loads the
+`ledtrig_timer` module (persisted in `/etc/modules-load.d/ledtrig-timer.conf`),
+and blinks the LED once to verify. Manual equivalent:
+
+```bash
+sudo install -o root -g root -m 0755 ~/.pi/agent/var/led-notify/led-notify /usr/local/bin/led-notify
+cat > /tmp/led-notify.sudoers <<'EOF'
+rohaquinlop ALL=(root) NOPASSWD: /usr/local/bin/led-notify running, /usr/local/bin/led-notify waiting, /usr/local/bin/led-notify done, /usr/local/bin/led-notify off
+EOF
+sudo visudo -c -f /tmp/led-notify.sudoers
+sudo install -o root -g root -m 0440 /tmp/led-notify.sudoers /etc/sudoers.d/led-notify && rm /tmp/led-notify.sudoers
+sudo -n /usr/local/bin/led-notify waiting && sleep 2 && sudo -n /usr/local/bin/led-notify off
+```
+
+The driver arms a deadman watchdog on every non-`off` state; if Pi crashes
+without sending `off`, the LED restores itself after 15 minutes (`done`
+restores after 12 seconds). Without the install the extension disables itself
+silently and Pi behavior is unchanged. The package's own end-to-end check is
+`cd agent/git/github.com/rohaquinlop/pi-led-status && bun run tests/drive-states.ts`.
+
 ## Skills
 
 | Skill | Auto-loaded | Purpose |
 |---|---|---|
+| `bro` | When the user says "bro" or asks for a plain-language restatement | Restates the last message in plain human language, no jargon. |
 | `create-pr` | When user says "create a PR" or "summarize branch changes" | Creates a GitHub PR with title/body generated from `git diff <base>...HEAD`, writes `PR_DESCRIPTION.md` with title/what/why/changes sections. |
 | `git-commit` | When user asks to inspect, stage, split, or commit changes | Conventional Commits format with structured types/scopes, grouping guidelines, and execution rules. |
 | `hallmark` | When user asks to build or redesign a page, or invokes it by name | Anti-AI-slop design guidance — genres, macrostructures, component cookbook, and an audit/redesign workflow. |
 | `handoff` | When user says "handoff" or needs to pass context to another agent | Compacts conversation into a structured handoff document with summary, decisions, and remaining tasks. |
 | `init` | When user says "init", "generate AGENTS.md", or "set up agents" | Scans the project to generate or update an `AGENTS.md` with tech stack, commands, conventions, and structure. |
+| `inline-review` | When user asks to add inline review comments, review a PR with line comments, or regenerate/post a PR review-comments file | Reviews a PR and posts line-anchored comments as one review via the `gh-inline-review-comments` extension. |
 | `plan-clarifier` | When user says "clarify this plan" or pastes an unclear spec | Reviews implementation plans, detects missing context, asks targeted multiple-choice questions via `clarification_ui`. |
 | `release-notes` | When user says "release notes" or "create a release" | Generates release notes from merged PRs and publishes via `gh release create`. |
 
