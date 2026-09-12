@@ -1,6 +1,6 @@
 {
   "modelTiers": {
-    "fast": "xiaomi-token-plan-sgp/mimo-v2.5",
+    "fast": "deepseek/deepseek-flash",
     "deep": "inherit"
   }
 }

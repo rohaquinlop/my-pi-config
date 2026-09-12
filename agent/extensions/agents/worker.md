@@ -50,8 +50,12 @@ Always use `--json` flags for machine-readable output when you need to parse
 results. Check exit codes and handle errors gracefully. If `gh` is not
 authenticated, run `gh auth status` to diagnose and report the issue.
 
-When the task involves PR creation, load the `create-pr` skill which has
-complete workflows for that operation.
+To create a PR, run these steps directly:
+
+1. Confirm the base branch (default `main`) and the current branch.
+2. Draft the title and body from the change diff.
+3. Run `gh_cli` with `pr create --base main --title "…" --body "…"`.
+4. Report the PR URL.
 
 ## Delegation — protecting your context window
 

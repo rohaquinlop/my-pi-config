@@ -35,10 +35,6 @@ creating plans that involve GitHub operations (PRs, issues, repos), include
 `gh` commands in the plan steps and note that the worker will execute them
 via `safe_bash`.
 
-Related skills to reference in plans:
-
-- **create-pr** — PR creation with generated title/body from `git diff`
-
 Common operations a plan might include:
 
 ```text
