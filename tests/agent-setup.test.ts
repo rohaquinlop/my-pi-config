@@ -6,12 +6,12 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
 import { readFileSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { parseAgentFrontmatter } from "./frontmatter-stub.ts";
+import { probePiModels } from "./pi-models-probe.ts";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const AGENTS_DIR = join(ROOT, "agent", "extensions", "agents");
@@ -68,15 +68,15 @@ test("the fast tier names a listed model", (t) => {
 	assert.equal(typeof fast, "string", "modelTiers.fast is missing");
 	assert.match(fast!, /^[^/]+\/.+$/, "a tier must be written provider/id");
 
-	const probe = spawnSync("pi", ["--list-models"], { encoding: "utf8", timeout: 60_000 });
-	if (probe.error || probe.status !== 0) {
+	const listed = probePiModels();
+	if (listed === undefined) {
 		t.skip("pi is not on PATH; skipping the model-listing check");
 		return;
 	}
 
 	const modelId = fast!.split("/").slice(1).join("/");
 	assert.ok(
-		(probe.stdout ?? "").includes(modelId),
+		listed.includes(modelId),
 		`${fast} is not listed by pi --list-models`,
 	);
 });

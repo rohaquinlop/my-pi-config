@@ -15,7 +15,8 @@ This repository contains global Pi agent settings, instructions, extensions, ski
 │
 ├── tests/                                    # Guidance unit tests (node --test tests/)
 │   ├── delegation-guidance.test.ts           # Rendering, matching, determinism
-│   └── agent-setup.test.ts                   # Agent files, prompt ownership, model tiers
+│   ├── agent-setup.test.ts                   # Agent files, prompt ownership, model tiers
+│   └── models-config.test.ts                 # Provider config, retired sync hook, startup check
 │
 └── agent/
     ├── settings.template.json                # Tracked, portable settings (no provider/model pinned)
