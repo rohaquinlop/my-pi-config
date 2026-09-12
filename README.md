@@ -22,7 +22,6 @@ This repository contains global Pi agent settings, instructions, extensions, ski
     ├── UV.md                                 # Python uv workflow guide
     │
     ├── extensions/                           # Loaded at Pi startup
-    │   ├── compact-progress.ts               # Compaction progress bar widget
     │   ├── compact-tool-renderer.ts          # Ultra-compact tool call/result TUI rendering
     │   ├── working-words.ts                  # Real-time tool activity status display
     │   ├── plan-clarifier-ui.ts              # Interactive plan clarification TUI (↑↓/Space/Enter)
@@ -61,7 +60,6 @@ This repository contains global Pi agent settings, instructions, extensions, ski
 
 | Extension | Description |
 |---|---|
-| `compact-progress.ts` | Shows a live progress bar with time estimates during `/compact` or auto-compaction; supports Escape cancel. |
 | `compact-tool-renderer.ts` | Overrides default `read`/`bash`/`edit`/`write`/`grep`/`ls`/`find` tool output with a single-line compact format, removing default box/padding for a cleaner TUI. |
 | `working-words.ts` | Displays a real-time animated status line showing the current tool activity (e.g. "Reading file.ts", "Running npm test"). Controlled by `/working-words on\|off\|default`. |
 | `plan-clarifier-ui.ts` | Registers the `clarification_ui` tool with ↑↓ keyboard navigation, Space/Enter selection, custom typed answers, dig-deeper follow-up, and leave-to-agent delegation. |
@@ -252,9 +250,9 @@ silently and Pi behavior is unchanged. The package's own end-to-end check is
 
 ## Commands
 
-- `/effort [off|minimal|low|medium|high|xhigh|max|current]` — set/show reasoning effort (from compact-progress.ts).
+- `/effort [off|minimal|low|medium|high|xhigh|max|current]` — set/show reasoning effort (pi built-in).
 - `/working-words [on|off|default]` — toggle real-time tool activity display.
-- `/compact` — compact the conversation (with progress bar).
+- `/compact` — compact the conversation.
 - `/reload` — reload extensions and configuration.
 
 ## Purpose
