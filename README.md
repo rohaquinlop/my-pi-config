@@ -15,6 +15,7 @@ This repository contains global Pi agent settings, instructions, extensions, ski
 │
 ├── tests/                                    # Guidance unit tests (node --test tests/)
 │   ├── delegation-guidance.test.ts           # Rendering, matching, determinism
+│   ├── pi-hooks-output.test.ts               # Hook output capping + collapsed summary
 │   ├── agent-setup.test.ts                   # Agent files, prompt ownership, model tiers
 │   └── models-config.test.ts                 # Provider config, retired sync hook, startup check
 │
@@ -35,7 +36,8 @@ This repository contains global Pi agent settings, instructions, extensions, ski
     │   ├── pi-hooks.ts                       # Shell-command lifecycle hooks (hooks.json)
     │   ├── deepseek-balance.ts               # DeepSeek account balance in the footer
     │   ├── lib/                              # Support modules, not auto-loaded by pi
-    │   │   └── delegation-guidance.ts        # Pure rendering + routing matcher (unit-tested)
+    │   │   ├── delegation-guidance.ts        # Pure rendering + routing matcher (unit-tested)
+    │   │   └── hook-output.ts                # Pure hook output capping + summary (unit-tested)
     │   ├── agents/                           # Agent definitions (override pi-subagents built-ins)
     │   │   ├── planner.md                    # Implementation planning
     │   │   ├── reviewer.md                   # Code and plan review
@@ -77,7 +79,7 @@ This repository contains global Pi agent settings, instructions, extensions, ski
 | `gh-cli/` | npm package registering `gh_cli` — allowlisted `gh` subcommands with JSON parsing and field extraction. |
 | `web-research/` | npm package registering 3 tools: `web_search` (Brave Search / DuckDuckGo fallback), `web_fetch` (URL → Markdown via Readability), `web_research` (search + fetch top sources → research bundle). |
 | `pdf-reader/` | npm package registering `read_pdf` tool — extracts text from PDFs with page selection, max-page limit, and truncation with temp-file fallback. |
-| `pi-hooks.ts` | Declarative shell-command hooks for pi's lifecycle: `preToolUse` (block/mutate), `postToolUse` (report), `userPromptSubmit` (block/inject), `sessionStart`, `sessionEnd`. Config in `~/.pi/agent/hooks.json` (global) and `.pi/hooks.json` (project). See [Pi Hooks](#pi-hooks) below. |
+| `pi-hooks.ts` | Declarative shell-command hooks for pi's lifecycle: `preToolUse` (block/mutate), `postToolUse` (report), `userPromptSubmit` (block/inject), `sessionStart`, `sessionEnd`. Config in `~/.pi/agent/hooks.json` (global) and `.pi/hooks.json` (project). Hook output renders collapsed (ctrl+o expands). See [Pi Hooks](#pi-hooks) below. |
 | `deepseek-balance.ts` | Shows the DeepSeek account balance in the footer when a DeepSeek model is active. Reads `auth.json` or `DEEPSEEK_API_KEY`, throttled to one request per minute. |
 
 ### Extension-provided tools
@@ -137,6 +139,14 @@ failures, stay silent on success. `postToolUse` hooks run once per turn, not
 once per tool call: all edits in the turn are collected and passed in one
 payload (`toolNames`, `editedPaths`, `inputs`). Combined output per turn is
 capped at 20 KB, newest blocks first.
+
+**Rendering:** hook output is delivered as a `pi-hooks` custom message and
+renders collapsed — one header line with the event, the hooks that fired, and
+how much each produced (`eslint (42 lines)`), plus a `ctrl+o` hint. `ctrl+o`
+(`app.tools.expand`) expands pi-hooks messages together with tool output. The
+collapsed view is display-only: the message stored in the session, and thus
+the text the model reads, is always the full output (truncated only by the
+20 KB cap, which the header reports as `dropped` / `truncated`).
 
 **Environment:** hooks get `PI_HOOK_EVENT`, `PI_HOOK_TOOL` (tool events),
 `PI_SESSION_ID`, `PI_SESSION_FILE`, `PI_PROVIDER`, `PI_MODEL`, and

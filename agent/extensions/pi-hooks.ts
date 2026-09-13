@@ -30,16 +30,29 @@
  * (onError: "block" for preToolUse / userPromptSubmit). Failures always show
  * a user notification.
  *
+ * Messages produced by postToolUse / userPromptSubmit hooks render collapsed
+ * to a one-line summary and expand with ctrl+o (app.tools.expand), matching
+ * pi's tool-output toggle. Only the TUI rendering is affected — hook stdout
+ * still reaches the model in full.
+ *
  * Config files are re-read when their mtime or size changes, so edits apply
  * to the next event without a restart. Project hooks run only when the
  * project is trusted (ctx.isProjectTrusted()).
  */
 
-import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
-import { CONFIG_DIR_NAME, getAgentDir } from "@earendil-works/pi-coding-agent";
+import type { ExtensionAPI, ExtensionContext, MessageRenderer } from "@earendil-works/pi-coding-agent";
+import { CONFIG_DIR_NAME, getAgentDir, getMarkdownTheme, keyHint } from "@earendil-works/pi-coding-agent";
+import { Box, Markdown, Spacer, Text } from "@earendil-works/pi-tui";
 import { spawn } from "node:child_process";
 import { readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
+import {
+	buildHookOutput,
+	countLines,
+	type HookOutputBlock,
+	type HookOutputChunk,
+	summarizeBlocks,
+} from "./lib/hook-output.ts";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -95,6 +108,9 @@ const DEFAULT_TIMEOUT_MS = 10_000;
 const MAX_OUTPUT_BYTES = 1_000_000; // 1 MB safety cap per stream
 const MAX_INJECT_CHARS = 20_000; // cap for combined per-turn injected output
 
+// customType shared by every message pi-hooks sends and renders.
+const CUSTOM_TYPE = "pi-hooks";
+
 // Global config lives in the agent config dir (honors PI_CODING_AGENT_DIR).
 const GLOBAL_CONFIG_PATH = join(getAgentDir(), "hooks.json");
 
@@ -131,9 +147,19 @@ interface TurnEdit {
 	key: string;
 }
 
+/** Display metadata attached to every pi-hooks message. */
+interface PiHooksMessageDetails {
+	event: "postToolUse" | "userPromptSubmit";
+	blocks: HookOutputBlock[];
+	/** Blocks dropped because the per-turn injection cap was hit. */
+	dropped: number;
+	/** True when the newest block alone was clipped to fit the cap. */
+	clipped: boolean;
+}
+
 interface PiHooksState {
 	config: CachedConfig | undefined;
-	pendingContext: string[] | undefined;
+	pendingContext: HookOutputChunk[] | undefined;
 	turnEdits: TurnEdit[];
 	lastWarn: string | undefined;
 }
@@ -159,7 +185,7 @@ function escapeRegex(text: string): string {
 	return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-	function matcherRegex(matcher: string | undefined): ParsedMatcher {
+function matcherRegex(matcher: string | undefined): ParsedMatcher {
 	if (!matcher) return { toolRegex: null, pathRegex: null };
 	const match = matcher.match(/^([^()]*?)(?:\((.*)\))?$/);
 	// A malformed matcher must never match anything.
@@ -462,10 +488,65 @@ function toolPayload(
 }
 
 // ---------------------------------------------------------------------------
+// Rendering
+// ---------------------------------------------------------------------------
+
+function messageText(message: { content: unknown }): string {
+	const { content } = message;
+	if (typeof content === "string") return content;
+	if (Array.isArray(content)) {
+		return content
+			.filter((part): part is { type: "text"; text: string } =>
+				!!part && typeof part === "object" && (part as { type?: unknown }).type === "text" &&
+				typeof (part as { text?: unknown }).text === "string",
+			)
+			.map((part) => part.text)
+			.join("\n");
+	}
+	return "";
+}
+
+/**
+ * Collapsed: a single header line naming the event, the hooks that produced
+ * output, and how much output there is. Expanded (ctrl+o): the full hook
+ * stdout. Messages recorded before this renderer existed lack `details`, so
+ * the summary falls back to a line count derived from the content.
+ */
+const renderPiHooksMessage: MessageRenderer<PiHooksMessageDetails> = (message, { expanded, outputPad }, theme) => {
+	const details = message.details;
+	const content = messageText(message);
+	const summary = details
+		? `${summarizeBlocks(details.blocks, details.dropped)}${details.clipped ? " (truncated)" : ""}`
+		: `${countLines(content)} lines`;
+	const scope = details ? `${details.event} · ` : "";
+
+	let header = theme.fg("customMessageLabel", theme.bold(`[${CUSTOM_TYPE}]`));
+	header += theme.fg("muted", ` ${scope}${summary}`);
+	if (!expanded) header += ` ${theme.fg("muted", "·")} ${keyHint("app.tools.expand", "to show output")}`;
+
+	const box = new Box(outputPad, 1, (text) => theme.bg("customMessageBg", text));
+	box.addChild(new Text(header, 0, 0));
+	if (!expanded) return box;
+
+	box.addChild(new Spacer(1));
+	box.addChild(
+		new Markdown(content, 0, 0, getMarkdownTheme(), {
+			color: (text) => theme.fg("customMessageText", text),
+		}),
+	);
+	return box;
+};
+
+// ---------------------------------------------------------------------------
 // Extension
 // ---------------------------------------------------------------------------
 
 export default function (pi: ExtensionAPI) {
+	// Collapsed by default; ctrl+o (app.tools.expand) expands, like every other
+	// collapsible block in pi. Display only — the message content that reaches
+	// the model is unchanged.
+	pi.registerMessageRenderer<PiHooksMessageDetails>(CUSTOM_TYPE, renderPiHooksMessage);
+
 	// preToolUse: can block, can patch tool input.
 	pi.on("tool_call", async (event, ctx) => {
 		const payload = toolPayload(ctx, "preToolUse", event.toolName, event.toolCallId, event.input);
@@ -539,7 +620,7 @@ export default function (pi: ExtensionAPI) {
 			}),
 		);
 
-		const blocks: string[] = [];
+		const chunks: HookOutputChunk[] = [];
 		for (const result of results) {
 			if (isCrash(result)) {
 				notifyFailure(ctx, result);
@@ -548,22 +629,20 @@ export default function (pi: ExtensionAPI) {
 			if (isDecisionJson(result.stdout)) continue; // structured decisions are meaningless here
 			const text = result.stdout.trim();
 			if (text) {
-				blocks.push(`[postToolUse ${hookLabel(result.entry)}]\n${text}`);
+				const label = hookLabel(result.entry);
+				chunks.push({ label, text, header: `[postToolUse ${label}]` });
 			}
 		}
-		if (blocks.length === 0) return;
+		if (chunks.length === 0) return;
 
-		// Cap total output: keep the newest blocks, drop the oldest.
-		let combined = "";
-		for (const block of [...blocks].reverse()) {
-			if (combined.length + block.length + 1 > MAX_INJECT_CHARS) {
-				// The newest block alone exceeds the cap: truncate it.
-				if (combined === "") combined = block.slice(0, MAX_INJECT_CHARS);
-				break;
-			}
-			combined = combined ? `${block}\n\n${combined}` : block;
-		}
-		pi.sendMessage({ customType: "pi-hooks", content: combined, display: true });
+		// Cap total output: keep the newest chunks, drop the oldest.
+		const { content, blocks, dropped, clipped } = buildHookOutput(chunks, MAX_INJECT_CHARS);
+		pi.sendMessage({
+			customType: CUSTOM_TYPE,
+			content,
+			display: true,
+			details: { event: "postToolUse", blocks, dropped, clipped } satisfies PiHooksMessageDetails,
+		});
 	});
 
 	// Clear the edit collection at each turn boundary so a stray record
@@ -582,7 +661,7 @@ export default function (pi: ExtensionAPI) {
 			source: event.source,
 		};
 		const results = await runMatching(ctx, "userPromptSubmit", undefined, undefined, payload);
-		const injected: string[] = [];
+		const injected: HookOutputChunk[] = [];
 		for (const result of results) {
 			if (isCrash(result)) {
 				notifyFailure(ctx, result);
@@ -598,17 +677,26 @@ export default function (pi: ExtensionAPI) {
 				return { action: "handled" };
 			}
 			const text = result.stdout.trim();
-			if (text) injected.push(text);
+			if (text) injected.push({ label: hookLabel(result.entry), text });
 		}
 		state.pendingContext = injected.length > 0 ? injected : undefined;
 	});
 
-	// Inject pending prompt-hook context into the next model request.
+	// Inject pending prompt-hook context into the next model request. Prompt
+	// context is not capped: the user asked for it on every turn.
 	pi.on("before_agent_start", async () => {
-		if (!state.pendingContext || state.pendingContext.length === 0) return;
-		const content = state.pendingContext.join("\n\n");
+		const chunks = state.pendingContext;
 		state.pendingContext = undefined;
-		return { message: { customType: "pi-hooks", content, display: true } };
+		if (!chunks || chunks.length === 0) return;
+		const { content, blocks, dropped, clipped } = buildHookOutput(chunks, Number.POSITIVE_INFINITY);
+		return {
+			message: {
+				customType: CUSTOM_TYPE,
+				content,
+				display: true,
+				details: { event: "userPromptSubmit", blocks, dropped, clipped } satisfies PiHooksMessageDetails,
+			},
+		};
 	});
 
 	// Clear stale context when the turn ends, e.g. when the prompt never
