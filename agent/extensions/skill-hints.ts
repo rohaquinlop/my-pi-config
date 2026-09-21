@@ -7,9 +7,10 @@
  * Claude Code's own skill eval scored 0-11% recall, so this is harness
  * behavior rather than a local misconfiguration.
  *
- * This extension adds one hidden line per matching skill: the skill name and
- * the path to read. It never forces a load, never injects a `SKILL.md` body,
- * and never blocks a prompt. A wrong hint costs one read.
+ * This extension adds a collapsible box per matching skill: the names when
+ * collapsed, the `SKILL.md` paths when expanded, plus the hidden line that
+ * tells the model to read them. It never forces a load, never injects a
+ * `SKILL.md` body, and never blocks a prompt. A wrong hint costs one read.
  *
  * Matching rules live in `./lib/skill-hints.ts`, repository gates in
  * `./lib/skill-gates.ts`, and the decision path in
@@ -20,14 +21,55 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { spawnSync } from "node:child_process";
-import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import { getAgentDir } from "@earendil-works/pi-coding-agent";
-import { buildHintText, type SkillSource } from "./lib/skill-hints.ts";
+import type { ExtensionAPI, MessageRenderer } from "@earendil-works/pi-coding-agent";
+import { getAgentDir, getMarkdownTheme, keyHint } from "@earendil-works/pi-coding-agent";
+import { Box, Markdown, Spacer, Text } from "@earendil-works/pi-tui";
+import {
+	buildHintText,
+	renderHintsMarkdown,
+	summarizeHintNames,
+	toHintDetails,
+	type SkillHintDetail,
+	type SkillSource,
+} from "./lib/skill-hints.ts";
 import { createSkillHintsRunner, type Decision } from "./lib/skill-hints-runner.ts";
 
+const CUSTOM_TYPE = "skill-hints";
 const LOG_PATH = path.join(getAgentDir(), "var", "skill-hints.log");
 const GATE_TIMEOUT_MS = 400;
 const STATUS_LINES = 10;
+
+interface SkillHintsDetails {
+	hints: SkillHintDetail[];
+}
+
+/**
+ * The box the user sees, shaped like pi's skill-invocation block: a bold label,
+ * the skill names, and a ctrl+o hint when collapsed. Expanding shows each
+ * skill's `SKILL.md` path and the phrase that matched.
+ *
+ * Display only — the text that reaches the model is unchanged.
+ */
+const renderSkillHintsMessage: MessageRenderer<SkillHintsDetails> = (message, { expanded, outputPad }, theme) => {
+	const hints = message.details?.hints ?? [];
+	const summary = hints.length > 0 ? summarizeHintNames(hints) : CUSTOM_TYPE;
+
+	let header = theme.fg("customMessageLabel", theme.bold(`[skill hint]`));
+	header += theme.fg("muted", ` ${summary}`);
+	if (!expanded) header += ` ${theme.fg("muted", "·")} ${keyHint("app.tools.expand", "to expand")}`;
+
+	const box = new Box(outputPad, 1, (text) => theme.bg("customMessageBg", text));
+	box.addChild(new Text(header, 0, 0));
+	if (!expanded) return box;
+
+	box.addChild(new Spacer(1));
+	box.addChild(
+		new Markdown(renderHintsMarkdown(hints), 0, 0, getMarkdownTheme(), {
+			color: (text) => theme.fg("customMessageText", text),
+		}),
+	);
+	return box;
+};
 
 /** `git` calls for the repository gates. Synchronous: the gate must answer within a turn. */
 function runCommand(args: string[], cwd: string, timeoutMs: number) {
@@ -72,6 +114,10 @@ function toSources(skills: unknown): SkillSource[] {
 }
 
 export default function (pi: ExtensionAPI) {
+	// The hint is collapsible, like every other block in pi. Display only: the
+	// content the model reads does not change.
+	pi.registerMessageRenderer<SkillHintsDetails>(CUSTOM_TYPE, renderSkillHintsMessage);
+
 	const runner = createSkillHintsRunner({
 		runCommand,
 		log: appendLog,
@@ -118,10 +164,10 @@ export default function (pi: ExtensionAPI) {
 
 		return {
 			message: {
-				customType: "skill-hints",
+				customType: CUSTOM_TYPE,
 				content: hints.map(buildHintText).join("\n"),
-				display: false,
-				details: { skills: hints.map((hint) => hint.name) },
+				display: true,
+				details: { hints: toHintDetails(hints) } satisfies SkillHintsDetails,
 			},
 		};
 	});

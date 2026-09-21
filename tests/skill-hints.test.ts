@@ -19,7 +19,10 @@ import {
 	matchSkills,
 	OPT_IN_SKILLS,
 	parseTriggerClause,
+	renderHintsMarkdown,
 	scopeLimited,
+	summarizeHintNames,
+	toHintDetails,
 	type SkillSource,
 } from "../agent/extensions/lib/skill-hints.ts";
 import { evaluateGate, SKILL_GATES, type CommandRunner } from "../agent/extensions/lib/skill-gates.ts";
@@ -231,6 +234,30 @@ test("the injected hint is advisory and names the path", () => {
 	assert.match(text, /\/skills\/git-commit\/SKILL\.md/);
 	assert.match(text, /may apply/);
 	assert.match(text, /ignore this line/);
+});
+
+test("the box details carry the name, the path, the phrase, and the tier", () => {
+	const details = toHintDetails([
+		{ name: "git-commit", filePath: "/skills/git-commit/SKILL.md", phrase: "commit the changes", tier: "strong" },
+	]);
+	assert.deepEqual(details, [
+		{ name: "git-commit", filePath: "/skills/git-commit/SKILL.md", phrase: "commit the changes", tier: "strong" },
+	]);
+	assert.equal(summarizeHintNames(details), "git-commit");
+	assert.match(renderHintsMarkdown(details), /\*\*git-commit\*\*/);
+	assert.match(renderHintsMarkdown(details), /\/skills\/git-commit\/SKILL\.md/);
+	assert.match(renderHintsMarkdown(details), /"commit the changes" \(strong\)/);
+});
+
+test("the collapsed header names every hint", () => {
+	const details = toHintDetails([
+		{ name: "git-commit", filePath: "/a", phrase: "x", tier: "strong" },
+		{ name: "init", filePath: "/b", phrase: "y", tier: "strong" },
+	]);
+	assert.equal(summarizeHintNames(details), "git-commit, init");
+	// The expanded body carries one block per hint.
+	assert.ok(renderHintsMarkdown(details).includes("**init**"));
+	assert.equal(renderHintsMarkdown(details).split("Matched phrase:").length - 1, 2);
 });
 
 test("scope limiters are shared with the routing rules", () => {

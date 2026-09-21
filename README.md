@@ -85,7 +85,7 @@ This repository contains global Pi agent settings, instructions, extensions, ski
 | `pdf-reader/` | npm package registering `read_pdf` tool — extracts text from PDFs with page selection, max-page limit, and truncation with temp-file fallback. |
 | `pi-hooks.ts` | Declarative shell-command hooks for pi's lifecycle: `preToolUse` (block/mutate), `postToolUse` (report), `userPromptSubmit` (block/inject), `sessionStart`, `sessionEnd`. Config in `~/.pi/agent/hooks.json` (global) and `.pi/hooks.json` (project). Hook output renders collapsed (ctrl+o expands). See [Pi Hooks](#pi-hooks) below. |
 | `deepseek-balance.ts` | Shows the DeepSeek account balance in the footer when a DeepSeek model is active. Reads `auth.json` or `DEEPSEEK_API_KEY`, throttled to one request per minute. |
-| `skill-hints.ts` | Emits one hidden advisory line per matching skill when a prompt clearly asks for a skill workflow, so the model reads the `SKILL.md` without a typed `/skill:name`. Matching, gates, and the decision path live in `extensions/lib/skill-hints*.ts` and `skill-gates.ts`, unit-tested in `tests/`. Controlled by `/skill-hints:status`. See [Skill hints](#skill-hints) below. |
+| `skill-hints.ts` | Adds a collapsible hint box when a prompt clearly asks for a skill workflow, so the model reads the `SKILL.md` without a typed `/skill:name`. The box names the skill and expands to its path, like pi's skill-invocation block. Matching, gates, and the decision path live in `extensions/lib/skill-hints*.ts` and `skill-gates.ts`, unit-tested in `tests/`. Controlled by `/skill-hints:status`. See [Skill hints](#skill-hints) below. |
 
 ### Extension-provided tools
 
@@ -109,8 +109,11 @@ pi lists every skill with its description and leaves the load decision to the
 model. It often skips it, so a typed `/skill:name` is the only reliable path.
 `skill-hints.ts` closes that gap without taking the decision away.
 
-- On a match it injects one hidden line naming the skill and its `SKILL.md`
-  path. It never forces a read, never injects the skill body, never blocks.
+- On a match it adds a collapsible box naming the skill, plus the line that
+  tells the model to read it. Collapsed, the box reads
+  `[skill hint] git-commit · (ctrl+o to expand)`; expanded, it shows each
+  skill's `SKILL.md` path and the phrase that matched. It never forces a read,
+  never injects the skill body, never blocks.
 - Two hints per turn at most, one line each.
 - Candidates come from the description's trailing clause, so one string serves
   both the model and the matcher.

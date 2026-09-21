@@ -236,11 +236,49 @@ export function matchSkills(
 	return { matches, skips };
 }
 
-/** The hidden line the model reads. Advisory wording: a wrong hint costs a read. */
+/** The line the model reads. Advisory wording: a wrong hint costs a read. */
 export function buildHintText(match: SkillMatch): string {
 	return (
 		`Skill hint: \`${match.name}\` may apply to this request. ` +
 		`Read ${match.filePath} before you act on it. ` +
 		"If it does not apply, ignore this line."
 	);
+}
+
+/** What the collapsed box header shows. */
+export interface SkillHintDetail {
+	name: string;
+	filePath: string;
+	phrase: string;
+	tier: string;
+}
+
+/** The structured payload a renderer needs, kept out of the model-facing text. */
+export function toHintDetails(matches: SkillMatch[]): SkillHintDetail[] {
+	return matches.map((match) => ({
+		name: match.name,
+		filePath: match.filePath,
+		phrase: match.phrase,
+		tier: match.tier,
+	}));
+}
+
+/** `git-commit, init` — the names on the collapsed header line. */
+export function summarizeHintNames(hints: SkillHintDetail[]): string {
+	return hints.map((hint) => hint.name).join(", ");
+}
+
+/** The expanded box body: one block per hint, with the path and the matched phrase. */
+export function renderHintsMarkdown(hints: SkillHintDetail[]): string {
+	return hints
+		.map((hint) =>
+			[
+				`**${hint.name}**`,
+				"",
+				`Read \`${hint.filePath}\` before you act on the request.`,
+				"",
+				`Matched phrase: "${hint.phrase}" (${hint.tier}).`,
+			].join("\n"),
+		)
+		.join("\n\n");
 }
