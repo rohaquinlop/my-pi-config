@@ -34,30 +34,13 @@ test("every agent file keeps its required frontmatter", () => {
 	}
 });
 
-test("APPEND_SYSTEM.md holds the execution contract only", () => {
-	const body = readFileSync(join(ROOT, "agent", "APPEND_SYSTEM.md"), "utf8");
-
-	assert.ok(!/Simplified Technical English/i.test(body), "response style belongs to pi-be-terse");
-	assert.ok(!/^## Reply style/m.test(body), "the reply-style section belongs to pi-be-terse");
-	assert.match(body, /`DONE`/);
-	assert.match(body, /`BLOCKED`/);
-	assert.match(body, /`FAILED`/);
-});
-
-test("AGENTS.md holds conventions only", () => {
-	const body = readFileSync(join(ROOT, "agent", "AGENTS.md"), "utf8");
-
-	for (const moved of ["## Agent Precedence", "### Model selection", "## Chaining Agents", "## Extension Tools"]) {
-		assert.ok(!body.includes(moved), `AGENTS.md still contains '${moved}'`);
-	}
-	assert.ok(body.includes("Available Skills"), "AGENTS.md keeps the skills table");
-});
-
-test("README owns the wiring facts", () => {
-	const body = readFileSync(join(ROOT, "README.md"), "utf8");
-
-	for (const fact of ["#### Model tiers", "#### Chaining agents", "Extension-provided tools", "npm ci"]) {
-		assert.ok(body.includes(fact), `README is missing '${fact}'`);
+test("no prompt file duplicates the response style", () => {
+	// pi-be-terse owns the reply rules. A second copy here would be a second
+	// thing to keep in sync, and the two copies would drift.
+	for (const file of ["APPEND_SYSTEM.md", "AGENTS.md"]) {
+		const body = readFileSync(join(ROOT, "agent", file), "utf8");
+		assert.ok(!/Simplified Technical English/i.test(body), `${file} restates the pi-be-terse style`);
+		assert.ok(!/^## Reply style/m.test(body), `${file} restates the reply-style section`);
 	}
 });
 

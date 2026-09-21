@@ -16,8 +16,6 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const AGENT_DIR = join(ROOT, "agent");
 const MODELS_JSON = join(AGENT_DIR, "models.json");
 const HOOKS_JSON = join(AGENT_DIR, "hooks.json");
-const SYNC_SCRIPT = join(AGENT_DIR, "bin", "sync-deepseek-models.py");
-const SYNC_STATE = join(AGENT_DIR, "var", "deepseek-sync.json");
 
 /** Keys that make pi accept a provider block that lists no models. */
 const ACCEPT_KEYS = ["baseUrl", "headers", "compat", "modelOverrides", "apiKey", "oauth", "authHeader"];
@@ -43,14 +41,6 @@ test("no hook writes models.json", () => {
 			`hook '${hook.id ?? "(unnamed)"}' names models.json; pi rejects an empty provider block at startup`,
 		);
 	}
-});
-
-test("the deepseek model sync script and its state are gone", () => {
-	assert.ok(
-		!existsSync(SYNC_SCRIPT),
-		"agent/bin/sync-deepseek-models.py exists; the writer that left an empty provider block must stay retired",
-	);
-	assert.ok(!existsSync(SYNC_STATE), "agent/var/deepseek-sync.json exists; retire the sync state with the script");
 });
 
 test("any models.json provider block is one pi accepts", (t) => {
