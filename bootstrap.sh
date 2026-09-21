@@ -19,7 +19,7 @@
 #      silently re-resolving versions.
 #   4. Installs each pi package listed in the template via `pi install`. pi does
 #      NOT auto-install packages named in settings.json — it only resolves them
-#      from disk — so this is what actually puts the subagent runtime in place.
+#      from disk — so this is what actually puts them on disk.
 #   5. Prints the remaining manual steps (provider login, model selection).
 #
 # Secrets (agent/auth.json, agent/trust.json) are intentionally NOT handled here —
@@ -113,8 +113,7 @@ for entry in data.get("packages", []):
 if [ "$pkg_fail" -ne 0 ]; then
   echo
   echo "ERROR: one or more pi packages failed to install."
-  echo "The subagent runtime (pi-subagents) may be unavailable — subagent"
-  echo "dispatch will fail until this is resolved."
+  echo "Pi cannot resolve them until this is resolved."
   exit 1
 fi
 

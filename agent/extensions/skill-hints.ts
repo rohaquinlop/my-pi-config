@@ -171,36 +171,28 @@ export default function (pi: ExtensionAPI) {
 		timeoutMs: GATE_TIMEOUT_MS,
 	});
 
-	const isSubagent = () => process.env.PI_IS_SUBAGENT === "1";
-
 	pi.on("session_start", async () => {
-		if (isSubagent()) return;
 		runner.reset();
 	});
 
 	// Capture the raw prompt: pi expands `/skill:name` after this event, so the
 	// typed command is visible here and the hint can stand down.
 	pi.on("input", (event) => {
-		if (isSubagent()) return { action: "continue" as const };
 		if (event.source !== "interactive") return { action: "continue" as const };
 		runner.onInput(event.text);
 		return { action: "continue" as const };
 	});
 
 	pi.on("turn_start", () => {
-		if (isSubagent()) return;
 		runner.onTurnStart();
 	});
 
 	// A model read of a SKILL.md retires that skill for the session.
 	pi.on("tool_result", (event) => {
-		if (isSubagent()) return;
 		runner.markLoaded(event.toolName, event.input);
 	});
 
 	pi.on("before_agent_start", async (event) => {
-		if (isSubagent()) return;
-
 		const options = event.systemPromptOptions as { skills?: unknown; cwd?: string } | undefined;
 		const sources = toSources(options?.skills);
 		if (sources.length === 0) return;

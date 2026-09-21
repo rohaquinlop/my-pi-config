@@ -6,8 +6,7 @@
     "git:github.com/rohaquinlop/pi-deepseek-cache",
     "git:github.com/rohaquinlop/pi-sdd",
     "git:github.com/rohaquinlop/pi-be-terse",
-    "git:github.com/rohaquinlop/pi-led-status@v0.1.0",
-    "git:github.com/rohaquinlop/pi-subagents"
+    "git:github.com/rohaquinlop/pi-led-status@v0.1.0"
   ],
   "retry": {
     "enabled": true,

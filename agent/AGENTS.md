@@ -1,16 +1,8 @@
 # Pi Agent System
 
 > **Conventions only.** Architecture and wiring facts live in the repository
-> [`README.md`](../README.md): agent precedence and merge rules, model tiers,
-> pipeline/loop chaining, the extension tool list, and the extension runtime
+> [`README.md`](../README.md): the extension tool list and the extension runtime
 > dependency steps.
->
-> The delegation guidance, agent roster, intent routing, and tool-selection advice
-> are generated at startup by `register-agents.ts` from the agent `.md` files and
-> injected at the top of the system prompt. They are deliberately **not** repeated
-> here — a second copy in different words is a second thing to keep in sync.
-> To change an agent's model, tools, or connector, edit its `.md` file in
-> `extensions/agents/`.
 
 ## Available Skills
 
@@ -27,9 +19,6 @@ against the skill directory.
 | `init` | Scan a project and generate or update its `AGENTS.md` |
 | `plan-clarifier` | Interactive plan clarification with multiple-choice UI |
 | `release-notes` | Generate release notes and publish via `gh release create` |
-
-Skills are unavailable inside subagents — pi-subagents spawns children with
-`--no-skills`. Anything skill-driven has to happen in the main agent.
 
 ## Agent Conventions
 
@@ -61,8 +50,7 @@ Prefer `uv` whenever working with Python, if available. See [`UV.md`](./UV.md) f
 ### GitHub CLI
 
 `gh` is available and authenticated. Prefer the `gh_cli` tool over raw `gh` in bash —
-it validates against an allowlist and parses JSON. The `worker` subagent is the only
-agent with `safe_bash`, so route shell-driven GitHub work there.
+it validates against an allowlist and parses JSON.
 
 Common subcommands: `gh pr create|list|view|edit`, `gh issue`, `gh repo`, `gh api`.
 

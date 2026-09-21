@@ -328,7 +328,7 @@ export default function ghCliExtension(pi: ExtensionAPI) {
 		name: "gh_cli",
 		label: "GitHub CLI",
 		description:
-			"Execute GitHub CLI (gh) commands with allowlist validation, JSON parsing, and field extraction. Prefer this over raw safe_bash for all GitHub operations.",
+			"Execute GitHub CLI (gh) commands with allowlist validation, JSON parsing, and field extraction. Prefer this over raw gh in bash for all GitHub operations.",
 		promptSnippet: "Run github cli commands for PRs, issues, releases, workflows, search, API",
 		promptGuidelines: [
 			"Use gh_cli for ALL GitHub operations: PRs (create/view/edit/merge/close/review/diff/checks), issues, releases, workflows/actions, repo read-file/read-dir, search, and API calls.",

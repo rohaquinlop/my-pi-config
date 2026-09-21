@@ -23,7 +23,7 @@ AI agents full context about the codebase.
 
 ### Phase 1 — Project Detection
 
-Dispatch a `scout` subagent to scan for:
+Scan the project for:
 
 1. **Language & framework indicators**: `package.json`, `tsconfig.json`, `Cargo.toml`, `pyproject.toml`, `setup.py`, `go.mod`, `pom.xml`, `build.gradle`, `Gemfile`, `composer.json`, `mix.exs`
 2. **Framework configs**: `next.config.*`, `nuxt.config.*`, `vite.config.*`, `astro.config.*`, `svelte.config.*`, `tailwind.config.*`, `Django`, `Flask`, `FastAPI`, `Rails`, `Spring`, `Actix`, `Axum`

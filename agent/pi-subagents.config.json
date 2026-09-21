@@ -1,6 +1,0 @@
-{
-  "modelTiers": {
-    "fast": "deepseek/deepseek-flash",
-    "deep": "inherit"
-  }
-}

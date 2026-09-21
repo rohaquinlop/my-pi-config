@@ -1,8 +1,8 @@
 /**
  * Minimal frontmatter parser for tests.
  *
- * Production code passes pi's `parseFrontmatter` into `readAgentDir`; tests pass
- * this stub so the suite runs without the pi package or any dependency.
+ * `tests/skill-hints.test.ts` passes this stub over each `SKILL.md` so the suite
+ * runs without the pi package or any dependency.
  * It understands the subset the prompt files use: flat `key: value` lines and
  * the `>` folded block scalar that the longer descriptions rely on.
  */

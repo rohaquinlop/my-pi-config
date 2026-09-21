@@ -8,7 +8,6 @@
  * in its skill list, so a phrase edit needs no second file. `description` is
  * the only field that reaches both consumers.
  */
-import { SCOPE_LIMITERS } from "./delegation-guidance.ts";
 
 /**
  * The skills this extension may hint. The order doubles as the ranking order
@@ -174,6 +173,18 @@ export function compileClause(description: string): CompiledClause {
 		vetoes: clause.vetoes.map(compilePhrase).filter((pattern): pattern is CompiledPattern => pattern !== undefined),
 	};
 }
+
+/**
+ * Prompts that bound their own scope. A limiter suppresses every hint: the
+ * work is already small enough that reading a `SKILL.md` costs more than it
+ * saves.
+ */
+export const SCOPE_LIMITERS: RegExp[] = [
+	/\b(this|that|the)\s+(line|function|method|variable|import|typo|comment|string)\b/,
+	/\b(one|single|1)\s+(line|file|function|change)\b/,
+	/\b(quick|quickly|just|simply|small|tiny|trivial|minor)\b/,
+	/\b(rename|typo|indent|formatting|whitespace)\b/,
+];
 
 /** True when the prompt bounds its own scope, so no hint is warranted. */
 export function scopeLimited(prompt: string): boolean {

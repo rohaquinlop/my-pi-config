@@ -13,16 +13,17 @@ This repository contains global Pi agent settings, instructions, extensions, ski
 │
 ├── bootstrap.sh                              # Fresh-machine setup
 │
-├── tests/                                    # Guidance unit tests (node --test tests/*.test.ts)
-│   ├── delegation-guidance.test.ts           # Rendering, matching, determinism
+├── tests/                                    # Unit tests (node --test tests/*.test.ts)
+│   ├── frontmatter-stub.ts                   # Test helper: minimal frontmatter parser
+│   ├── models-config.test.ts                 # Provider config, retired sync hook, startup check
 │   ├── pi-hooks-output.test.ts               # Hook output capping + collapsed summary
-│   ├── agent-setup.test.ts                   # Agent files, prompt ownership, model tiers
-│   └── models-config.test.ts                 # Provider config, retired sync hook, startup check
+│   ├── pi-models-probe.ts                    # Test helper: `pi --list-models` probe
+│   ├── prompt-style.test.ts                  # Prompt ownership: no duplicate reply style
+│   └── skill-hints.test.ts                   # Matcher, compiler, gates, runner, labeled eval
 │
 └── agent/
     ├── settings.template.json                # Tracked, portable settings (no provider/model pinned)
     ├── settings.json                         # Per-machine, gitignored; seeded by bootstrap.sh
-    ├── pi-subagents.config.json              # Subagent model tiers ($fast / $deep)
     ├── AGENTS.md                             # Agent conventions only
     ├── APPEND_SYSTEM.md                      # Execution continuity contract
     ├── UV.md                                 # Python uv workflow guide
@@ -32,22 +33,14 @@ This repository contains global Pi agent settings, instructions, extensions, ski
     │   ├── working-words.ts                  # Real-time tool activity status display
     │   ├── plan-clarifier-ui.ts              # Interactive plan clarification TUI (↑↓/Space/Enter)
     │   ├── herdr-agent-state.ts              # Vendor-managed herdr integration (do not edit)
-    │   ├── register-agents.ts                # Injects subagent delegation guidance (pi wiring)
     │   ├── pi-hooks.ts                       # Shell-command lifecycle hooks (hooks.json)
     │   ├── skill-hints.ts                    # Advisory skill hint on a matching prompt
     │   ├── deepseek-balance.ts               # DeepSeek account balance in the footer
     │   ├── lib/                              # Support modules, not auto-loaded by pi
-    │   │   ├── delegation-guidance.ts        # Pure rendering + routing matcher (unit-tested)
     │   │   ├── hook-output.ts                # Pure hook output capping + summary (unit-tested)
     │   │   ├── skill-hints.ts                # Trigger-clause compiler + matcher (unit-tested)
     │   │   ├── skill-gates.ts                # Repository gates, injected runner (unit-tested)
     │   │   └── skill-hints-runner.ts         # Hint decision path + session state (unit-tested)
-    │   ├── agents/                           # Agent definitions (override pi-subagents built-ins)
-    │   │   ├── planner.md                    # Implementation planning
-    │   │   ├── reviewer.md                   # Code and plan review
-    │   │   ├── researcher.md                 # Web research
-    │   │   ├── scout.md                      # Codebase recon
-    │   │   └── worker.md                     # General-purpose implementation
     │   ├── fff/                              # ffgrep, fffind, fff-multi-grep (npm package)
     │   ├── gh-cli/                           # gh_cli tool (npm package)
     │   ├── web-research/                     # web_search, web_fetch, web_research (npm package)
@@ -77,8 +70,6 @@ This repository contains global Pi agent settings, instructions, extensions, ski
 | `working-words.ts` | Displays a real-time animated status line showing the current tool activity (e.g. "Reading file.ts", "Running npm test"). Controlled by `/working-words on\|off\|default`. |
 | `plan-clarifier-ui.ts` | Registers the `clarification_ui` tool with ↑↓ keyboard navigation, Space/Enter selection, custom typed answers, dig-deeper follow-up, and leave-to-agent delegation. |
 | `herdr-agent-state.ts` | Vendor-managed integration that reports agent state (working/blocked/idle) to herdr over a unix socket. Overwritten on herdr reinstall — don't edit. |
-| `register-agents.ts` | Generates subagent delegation guidance and injects it at the top of the system prompt: when delegation pays for itself, which patterns are worth a spawn, intent → agent routing, and tool-selection advice. All derived from the agent `.md` frontmatter. It registers nothing and blocks nothing — pi-subagents owns agent parsing and registration. Also emits an advisory routing hint via the message channel when a prompt matches one of the five agents and hasn't bounded its own scope. Rendering and matching live in `extensions/lib/delegation-guidance.ts` and are unit-tested in `tests/`. |
-| `agents/` | Agent definitions in Markdown with YAML frontmatter, read by pi-subagents from its `USER_AGENTS_DIR`. Files here override the package's built-ins by name. Each declares tools, model, thinking level, connector, and spawn permissions. |
 | `fff/` | npm package registering `ffgrep`, `fffind`, and `fff-multi-grep` — frecency-ranked, typo-tolerant search. |
 | `gh-cli/` | npm package registering `gh_cli` — allowlisted `gh` subcommands with JSON parsing and field extraction. |
 | `web-research/` | npm package registering 3 tools: `web_search` (Brave Search / DuckDuckGo fallback), `web_fetch` (URL → Markdown via Readability), `web_research` (search + fetch top sources → research bundle). |
@@ -96,8 +87,6 @@ This repository contains global Pi agent settings, instructions, extensions, ski
 | `web_search`, `web_fetch`, `web_research` | `web-research/` |
 | `read_pdf` | `pdf-reader/` |
 | `clarification_ui` | `plan-clarifier-ui.ts` |
-| `safe_bash` | pi-subagents (worker children) |
-| `subagent`, `pipeline`, `loop` | pi-subagents |
 
 The display and telemetry extensions add no tools: `compact-tool-renderer.ts`,
 `working-words.ts`, `deepseek-balance.ts`, `pi-hooks.ts` (hooks only),
@@ -201,57 +190,6 @@ the text the model reads, is always the full output (truncated only by the
 notification; set `"block"` to fail closed. Project hooks never run in
 untrusted projects.
 
-### Subagent Architecture
-
-Agents come from two directories, merged by `@rohaquinlop/pi-subagents` at startup:
-
-| Source | Agents | Location |
-|---|---|---|
-| **Package built-ins** | `scout`, `researcher`, `worker` | `npm/node_modules/@rohaquinlop/pi-subagents/agents/` |
-| **This repo** | `planner`, `reviewer`, plus overrides of all three built-ins | `extensions/agents/` |
-
-A user file replaces the built-in of the same name. This applies to nested
-subagent processes too, restricted by the `PI_SUBAGENT_ALLOWED` allowlist. The
-package owns all agent parsing; `register-agents.ts` only reads the files to
-describe the agents in the prompt.
-
-#### Model tiers
-
-Models are chosen by tier rather than pinned per agent. `pi-subagents.config.json`
-maps each tier to a concrete model:
-
-| Tier | Resolves to | Used by |
-|---|---|---|
-| `$deep` | `inherit` — the session model, following `/model` switches | `planner`, `reviewer`, `worker` |
-| `$fast` | `deepseek/deepseek-flash` | `scout`, `researcher` |
-
-A tier must name a model that `pi --list-models` reports. pi-subagents passes the
-value as `--models <spec>`; an unmatchable pattern makes pi warn and fall back to
-its own default model instead of failing. Switching providers is a one-line edit
-here. Requires pi-subagents ≥ 0.6.1, which reads config from `~/.pi/agent/`
-rather than from inside `node_modules`.
-
-#### Chaining agents
-
-Beyond one-shot `subagent` dispatch, two tools compose agents:
-
-| Situation | Tool |
-|---|---|
-| Multi-step sequential work (scout → plan → implement → review) | `pipeline` |
-| Iterative refinement with quality gating (draft → review → polish) | `loop` |
-
-`pipeline` chains agents with automatic context passing via `{previous}`, framed
-by each agent's `connector` template. `loop` re-runs one agent with accumulated
-prior outputs and can stop early once a `judge` agent is satisfied. Both are worth
-reaching for only when the work justifies several spawns.
-
-#### Delegation is advisory
-
-Direct tools are the default; a subagent is worth its spawn cost only when it
-absorbs high-volume output the main agent would otherwise carry — an unbounded
-search, an unfamiliar dependency chain. Nothing is blocked, and the routing hint
-explicitly defers to doing small work directly.
-
 ### LED Status Indicator
 
 `pi-led-status` (git package) blinks the ThinkPad mic-mute LED while Pi works:
@@ -348,9 +286,8 @@ silently and Pi behavior is unchanged. The package's own end-to-end check is
 
 - `agent/sessions/`, `agent/node_modules/`, `agent/auth.json`, `agent/MEMORY.md`, `agent/trust.json`, `agent/models-store.json`, `agent/models.json`, and `agent/skill-scout.json` are gitignored (per-machine state/secrets). `agent/models.json` is optional per-machine provider config — absent unless a custom provider is added; the pi.dev model catalog supplies ids such as `deepseek-flash` on its own.
 - `agent/settings.json` is **not** tracked — it accumulates per-machine provider/model state. The tracked file is `agent/settings.template.json`, which holds only the portable subset (theme, thinking level, `packages`, retry policy) and deliberately pins **no** provider or model. `bootstrap.sh` copies it to `settings.json` on a fresh clone; pick a provider with `/login` and a model with `/model`.
-- pi does **not** auto-install the packages named in `settings.json` — it only resolves them from disk. `bootstrap.sh` runs `pi install` for each one; without that step the subagent runtime is missing and every `subagent` dispatch fails.
+- pi does **not** auto-install the packages named in `settings.json` — it only resolves them from disk. `bootstrap.sh` runs `pi install` for each one; without that step pi cannot resolve them.
 - Extension sources resolve third-party imports (`jsdom`, `pdf-parse`, `turndown`, `@mozilla/readability`) by walking up to `~/.pi/agent/node_modules`. That directory is a plain `npm ci` install declared by `agent/package.json` — nothing regenerates it automatically. Reinstall with `cd ~/.pi/agent && npm ci`. When adding a runtime dependency to an extension, declare it there too and refresh the lockfile with `npm install --package-lock-only`.
-- `agent/pi-subagents.config.json` **is** tracked — it holds the model tiers and no secrets. It lives here rather than in the package's own `config.json` because that path is inside `node_modules` and gets replaced on every update (requires pi-subagents ≥ 0.6.1).
 - Each extension subpackage (`fff/`, `gh-cli/`, `web-research/`, `pdf-reader/`) owns its dependencies and its `package-lock.json`. There is deliberately no root `agent/package.json` — it previously duplicated every subpackage dependency while `agent/node_modules` didn't even exist.
 - Do **not** commit secrets or machine-specific credentials. Authentication tokens belong in `auth.json` (gitignored).
 - After changing extensions, run `/reload` in Pi.
@@ -366,7 +303,7 @@ silently and Pi behavior is unchanged. The package's own end-to-end check is
 - `/compact` — compact the conversation.
 - `/reload` — reload extensions and configuration.
 
-Tests for the generated guidance run with Node's built-in runner — no install step, no dependencies. Node 22.18 or newer is required, because the runner executes TypeScript through native type stripping:
+Tests run with Node's built-in runner — no install step, no dependencies. Node 22.18 or newer is required, because the runner executes TypeScript through native type stripping:
 
 ```bash
 node --test tests/*.test.ts
