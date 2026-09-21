@@ -2,9 +2,11 @@
 name: git-commit
 description: >
     Generic git commit workflow and commit message conventions. MUST be loaded
-    before running any git commit command. Invoke whenever the user asks to
-    inspect, stage, split, or commit changes — even without an explicit slash
-    command.
+    before running any git commit command. Invoke when the user says: "commit the
+    changes", "commit and push", "commit this", "commit my changes", "stage the
+    changes", "split this commit", "write the commit message". Do not use for:
+    "show my last commit", "commit history", "what did i commit", "read the git
+    log", "committed last week".
 ---
 
 # Git Commits

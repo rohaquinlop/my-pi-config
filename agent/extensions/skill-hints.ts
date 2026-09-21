@@ -1,0 +1,146 @@
+/**
+ * skill-hints — an advisory hint when a prompt matches an opted-in skill.
+ *
+ * pi lists every skill with its description, and the model decides whether to
+ * read the `SKILL.md`. It often does not: across 660 recorded prompts, the
+ * user forced `git-commit` 57 times while the model loaded it alone 22 times.
+ * Claude Code's own skill eval scored 0-11% recall, so this is harness
+ * behavior rather than a local misconfiguration.
+ *
+ * This extension adds one hidden line per matching skill: the skill name and
+ * the path to read. It never forces a load, never injects a `SKILL.md` body,
+ * and never blocks a prompt. A wrong hint costs one read.
+ *
+ * Matching rules live in `./lib/skill-hints.ts`, repository gates in
+ * `./lib/skill-gates.ts`, and the decision path in
+ * `./lib/skill-hints-runner.ts`. All three are pure and covered by `tests/`.
+ *
+ * Fail policy: any error means no hint. The prompt always proceeds untouched.
+ */
+import * as fs from "node:fs";
+import * as path from "node:path";
+import { spawnSync } from "node:child_process";
+import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import { getAgentDir } from "@earendil-works/pi-coding-agent";
+import { buildHintText, type SkillSource } from "./lib/skill-hints.ts";
+import { createSkillHintsRunner, type Decision } from "./lib/skill-hints-runner.ts";
+
+const LOG_PATH = path.join(getAgentDir(), "var", "skill-hints.log");
+const GATE_TIMEOUT_MS = 400;
+const STATUS_LINES = 10;
+
+/** `git` calls for the repository gates. Synchronous: the gate must answer within a turn. */
+function runCommand(args: string[], cwd: string, timeoutMs: number) {
+	try {
+		const result = spawnSync(args[0], args.slice(1), {
+			cwd,
+			encoding: "utf8",
+			timeout: timeoutMs,
+			stdio: ["ignore", "pipe", "pipe"],
+		});
+		return {
+			status: result.error ? null : result.status,
+			stdout: result.stdout ?? "",
+			stderr: result.stderr ?? "",
+		};
+	} catch {
+		return { status: null, stdout: "", stderr: "spawn failed" };
+	}
+}
+
+/** One JSON line per decision. The log is the measurement surface. */
+function appendLog(entry: Decision): void {
+	try {
+		fs.mkdirSync(path.dirname(LOG_PATH), { recursive: true });
+		fs.appendFileSync(LOG_PATH, `${JSON.stringify(entry)}\n`, "utf8");
+	} catch {
+		// A log failure must never disturb a prompt.
+	}
+}
+
+function toSources(skills: unknown): SkillSource[] {
+	if (!Array.isArray(skills)) return [];
+	return skills
+		.filter((skill): skill is Record<string, unknown> => Boolean(skill) && typeof skill === "object")
+		.map((skill) => ({
+			name: String(skill.name ?? ""),
+			description: String(skill.description ?? ""),
+			filePath: String(skill.filePath ?? ""),
+			disableModelInvocation: skill.disableModelInvocation === true,
+		}))
+		.filter((skill) => skill.name.length > 0);
+}
+
+export default function (pi: ExtensionAPI) {
+	const runner = createSkillHintsRunner({
+		runCommand,
+		log: appendLog,
+		timeoutMs: GATE_TIMEOUT_MS,
+	});
+
+	const isSubagent = () => process.env.PI_IS_SUBAGENT === "1";
+
+	pi.on("session_start", async () => {
+		if (isSubagent()) return;
+		runner.reset();
+	});
+
+	// Capture the raw prompt: pi expands `/skill:name` after this event, so the
+	// typed command is visible here and the hint can stand down.
+	pi.on("input", (event) => {
+		if (isSubagent()) return { action: "continue" as const };
+		if (event.source !== "interactive") return { action: "continue" as const };
+		runner.onInput(event.text);
+		return { action: "continue" as const };
+	});
+
+	pi.on("turn_start", () => {
+		if (isSubagent()) return;
+		runner.onTurnStart();
+	});
+
+	// A model read of a SKILL.md retires that skill for the session.
+	pi.on("tool_result", (event) => {
+		if (isSubagent()) return;
+		runner.markLoaded(event.toolName, event.input);
+	});
+
+	pi.on("before_agent_start", async (event) => {
+		if (isSubagent()) return;
+
+		const options = event.systemPromptOptions as { skills?: unknown; cwd?: string } | undefined;
+		const sources = toSources(options?.skills);
+		if (sources.length === 0) return;
+
+		const cwd = options?.cwd ?? process.cwd();
+		const { hints } = runner.decide(sources, cwd);
+		if (hints.length === 0) return;
+
+		return {
+			message: {
+				customType: "skill-hints",
+				content: hints.map(buildHintText).join("\n"),
+				display: false,
+				details: { skills: hints.map((hint) => hint.name) },
+			},
+		};
+	});
+
+	pi.registerCommand("skill-hints:status", {
+		description: "Show the last skill-hint decisions",
+		handler: async (_args, ctx) => {
+			const decisions = runner.recentDecisions(STATUS_LINES);
+			if (decisions.length === 0) {
+				ctx.ui.notify("skill-hints: no decisions yet this session", "info");
+				return;
+			}
+			for (const entry of decisions) {
+				const line =
+					`${entry.outcome}: ${entry.skill ?? "-"} (${entry.reason})` +
+					`${entry.phrase ? ` via "${entry.phrase}"` : ""} — ${entry.prompt}`;
+				ctx.ui.notify(line, entry.outcome === "hint" ? "info" : "warning");
+			}
+			ctx.ui.notify(`log: ${LOG_PATH}`, "info");
+		},
+	});
+}

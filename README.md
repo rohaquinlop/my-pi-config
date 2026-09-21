@@ -34,10 +34,14 @@ This repository contains global Pi agent settings, instructions, extensions, ski
     │   ├── herdr-agent-state.ts              # Vendor-managed herdr integration (do not edit)
     │   ├── register-agents.ts                # Injects subagent delegation guidance (pi wiring)
     │   ├── pi-hooks.ts                       # Shell-command lifecycle hooks (hooks.json)
+    │   ├── skill-hints.ts                    # Advisory skill hint on a matching prompt
     │   ├── deepseek-balance.ts               # DeepSeek account balance in the footer
     │   ├── lib/                              # Support modules, not auto-loaded by pi
     │   │   ├── delegation-guidance.ts        # Pure rendering + routing matcher (unit-tested)
-    │   │   └── hook-output.ts                # Pure hook output capping + summary (unit-tested)
+    │   │   ├── hook-output.ts                # Pure hook output capping + summary (unit-tested)
+    │   │   ├── skill-hints.ts                # Trigger-clause compiler + matcher (unit-tested)
+    │   │   ├── skill-gates.ts                # Repository gates, injected runner (unit-tested)
+    │   │   └── skill-hints-runner.ts         # Hint decision path + session state (unit-tested)
     │   ├── agents/                           # Agent definitions (override pi-subagents built-ins)
     │   │   ├── planner.md                    # Implementation planning
     │   │   ├── reviewer.md                   # Code and plan review
@@ -81,6 +85,7 @@ This repository contains global Pi agent settings, instructions, extensions, ski
 | `pdf-reader/` | npm package registering `read_pdf` tool — extracts text from PDFs with page selection, max-page limit, and truncation with temp-file fallback. |
 | `pi-hooks.ts` | Declarative shell-command hooks for pi's lifecycle: `preToolUse` (block/mutate), `postToolUse` (report), `userPromptSubmit` (block/inject), `sessionStart`, `sessionEnd`. Config in `~/.pi/agent/hooks.json` (global) and `.pi/hooks.json` (project). Hook output renders collapsed (ctrl+o expands). See [Pi Hooks](#pi-hooks) below. |
 | `deepseek-balance.ts` | Shows the DeepSeek account balance in the footer when a DeepSeek model is active. Reads `auth.json` or `DEEPSEEK_API_KEY`, throttled to one request per minute. |
+| `skill-hints.ts` | Emits one hidden advisory line per matching skill when a prompt clearly asks for a skill workflow, so the model reads the `SKILL.md` without a typed `/skill:name`. Matching, gates, and the decision path live in `extensions/lib/skill-hints*.ts` and `skill-gates.ts`, unit-tested in `tests/`. Controlled by `/skill-hints:status`. See [Skill hints](#skill-hints) below. |
 
 ### Extension-provided tools
 
@@ -95,8 +100,45 @@ This repository contains global Pi agent settings, instructions, extensions, ski
 | `subagent`, `pipeline`, `loop` | pi-subagents |
 
 The display and telemetry extensions add no tools: `compact-tool-renderer.ts`,
-`working-words.ts`, `deepseek-balance.ts`, `pi-hooks.ts` (hooks only), and
-the vendor-managed `herdr-agent-state.ts`.
+`working-words.ts`, `deepseek-balance.ts`, `pi-hooks.ts` (hooks only),
+`skill-hints.ts` (one command), and the vendor-managed `herdr-agent-state.ts`.
+
+### Skill hints
+
+pi lists every skill with its description and leaves the load decision to the
+model. It often skips it, so a typed `/skill:name` is the only reliable path.
+`skill-hints.ts` closes that gap without taking the decision away.
+
+- On a match it injects one hidden line naming the skill and its `SKILL.md`
+  path. It never forces a read, never injects the skill body, never blocks.
+- Two hints per turn at most, one line each.
+- Candidates come from the description's trailing clause, so one string serves
+  both the model and the matcher.
+- Repository skills carry a gate: `git-commit` needs a dirty worktree,
+  `create-pr` needs a branch ahead of the default one.
+- Suppressed when the prompt bounds its own scope, when the user typed
+  `/skill:name`, or when the session already read that `SKILL.md`.
+- Any error means no hint. The prompt always proceeds untouched.
+- Every decision lands in `agent/var/skill-hints.log`; `/skill-hints:status`
+  shows the tail of this session.
+
+**Writing the trigger clause.** A skill opts in by ending its `description`
+with quoted user phrasings and an optional veto list:
+
+```yaml
+description: >
+  Generic git commit workflow and commit message conventions. Invoke when the
+  user says: "commit the changes", "commit and push", "stage the changes".
+  Do not use for: "show my last commit", "commit history".
+```
+
+Quoted phrases are taken verbatim, tolerate up to two words between their own
+words, and tier by length: two words or more is strong and matches alone, one
+word is weak and needs a second hit. A token that looks like a filename, such
+as `AGENTS.md`, counts as strong. A `Do not use for:` hit cancels the skill.
+
+Adding a skill to `OPT_IN_SKILLS` in `extensions/lib/skill-hints.ts` is the
+only code change a new opt-in needs.
 
 ### Pi Hooks
 
@@ -316,6 +358,7 @@ silently and Pi behavior is unchanged. The package's own end-to-end check is
 
 - `/effort [off|minimal|low|medium|high|xhigh|max|current]` — set/show reasoning effort (pi built-in).
 - `/working-words [on|off|default]` — toggle real-time tool activity display.
+- `/skill-hints:status` — show the last skill-hint decisions for this session.
 - `/be-terse:mode [ste|caveman|noterse]` — set the response-style mode (pi-be-terse).
 - `/compact` — compact the conversation.
 - `/reload` — reload extensions and configuration.

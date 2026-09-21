@@ -4,9 +4,10 @@ description: >
     Review a GitHub PR and post inline review comments using the gh extension
     `gh-inline-review-comments`. Generates a `pr-<N>-review-comments.md` file with
     ordered findings, then posts them as one review (comment / approve /
-    request-changes). Invoke when the user asks to add inline review comments,
-    review a PR with line comments, re-request changes, or regenerate/post a
-    PR review-comments file.
+    request-changes). Invoke when the user says: "add inline review comments",
+    "post inline review comments", "review this PR", "re-request changes",
+    "regenerate the review comments file". Do not use for: "create a PR",
+    "open a PR".
 ---
 
 # Inline PR Review

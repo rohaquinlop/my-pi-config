@@ -2,8 +2,10 @@
 name: create-pr
 description: >
     Create a GitHub Pull Request with generated title/body from git diff.
-    Supports optional target branch (defaults to main). Invoke when the user asks to create
-    a PR, open a pull request, or submit changes via GitHub CLI.
+    Supports optional target branch (defaults to main). Invoke when the user says:
+    "create a PR", "open a PR", "open a pull request", "raise a PR", "submit the
+    changes via GitHub CLI". Do not use for: "review the PR", "merge the PR",
+    "close the PR".
 ---
 
 # Create PR

@@ -2,9 +2,10 @@
 name: init
 description: >
   Scan a project and generate or update an AGENTS.md file with project conventions,
-  tech stack, build/test/lint commands, structure, and coding style. Use when setting
-  up a new project for AI agent assistance, or when the user asks to create, update,
-  or regenerate an AGENTS.md or CLAUDE.md context file.
+  tech stack, build/test/lint commands, structure, and coding style. Invoke when the
+  user says: "update AGENTS.md", "create AGENTS.md", "generate AGENTS.md",
+  "regenerate the AGENTS.md", "AGENTS.md", "CLAUDE.md". Do not use for:
+  "read AGENTS.md", "explain AGENTS.md".
 ---
 
 # Init
