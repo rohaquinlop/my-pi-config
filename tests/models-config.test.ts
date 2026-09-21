@@ -2,7 +2,7 @@
  * Tests for this setup's provider config: no hook may write an invalid
  * `models.json`, and pi must start without a `models.json error`.
  *
- * Run with: node --test tests/
+ * Run with: node --test tests/*.test.ts
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";

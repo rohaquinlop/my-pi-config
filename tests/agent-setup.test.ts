@@ -2,7 +2,7 @@
  * Tests for repository-level agent setup: agent files, prompt ownership, and
  * model tiers.
  *
- * Run with: node --test tests/
+ * Run with: node --test tests/*.test.ts
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";

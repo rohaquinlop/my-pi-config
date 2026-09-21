@@ -13,7 +13,7 @@ This repository contains global Pi agent settings, instructions, extensions, ski
 │
 ├── bootstrap.sh                              # Fresh-machine setup
 │
-├── tests/                                    # Guidance unit tests (node --test tests/)
+├── tests/                                    # Guidance unit tests (node --test tests/*.test.ts)
 │   ├── delegation-guidance.test.ts           # Rendering, matching, determinism
 │   ├── pi-hooks-output.test.ts               # Hook output capping + collapsed summary
 │   ├── agent-setup.test.ts                   # Agent files, prompt ownership, model tiers
@@ -323,7 +323,7 @@ silently and Pi behavior is unchanged. The package's own end-to-end check is
 Tests for the generated guidance run with Node's built-in runner — no install step, no dependencies. Node 22.18 or newer is required, because the runner executes TypeScript through native type stripping:
 
 ```bash
-node --test tests/
+node --test tests/*.test.ts
 ```
 
 ## Purpose

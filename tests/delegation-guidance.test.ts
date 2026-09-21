@@ -1,7 +1,7 @@
 /**
  * Tests for the pure delegation guidance module.
  *
- * Run with: node --test tests/
+ * Run with: node --test tests/*.test.ts
  * No dependencies: Node strips TypeScript types directly.
  */
 import { test } from "node:test";

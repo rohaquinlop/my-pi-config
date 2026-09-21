@@ -5,7 +5,7 @@
  * tells the user how much output a hook produced, and the cap decides what
  * reaches the model. Both must agree with the delivered content.
  *
- * Run with: node --test tests/
+ * Run with: node --test tests/*.test.ts
  * No dependencies: Node strips TypeScript types directly.
  */
 import { test } from "node:test";
