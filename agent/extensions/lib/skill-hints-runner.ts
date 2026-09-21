@@ -32,6 +32,50 @@ export interface SkillHintsDeps {
 const PROMPT_EXCERPT_CHARS = 120;
 const RECENT_LIMIT = 50;
 
+function plural(count: number, word: string): string {
+	return `${count} ${word}${count === 1 ? "" : "s"}`;
+}
+
+/** `3 decisions · 2 hints, 1 skip` — the collapsed header of the status entry. */export function summarizeDecisions(decisions: Decision[]): string {
+	if (decisions.length === 0) return "no decisions yet";
+	const hints = decisions.filter((decision) => decision.outcome === "hint").length;
+	const skips = decisions.length - hints;
+	return `${plural(decisions.length, "decision")} · ${plural(hints, "hint")}, ${plural(skips, "skip")}`;
+}
+
+function decisionLine(decision: Decision): string {
+	const parts = [decision.outcome === "hint" ? "**hint**" : "skip", decision.skill ?? "-"];
+	if (decision.tier) parts.push(decision.tier);
+	if (decision.outcome === "skip") parts.push(decision.reason);
+	if (decision.phrase) parts.push(`"${decision.phrase}"`);
+	return `- ${parts.join(" · ")} — ${decision.prompt}`;
+}
+
+/** The expanded status body: one line per decision, then the log path. */
+export function renderDecisionsMarkdown(decisions: Decision[], logPath: string): string {
+	const body = decisions.length
+		? decisions.map(decisionLine).join("\n")
+		: "No decisions yet this session. Send a prompt that matches a skill, or type /skill:name.";
+	return `${body}\n\nLog: \`${logPath}\``;
+}
+
+/**
+ * The tail of the decision log, so the status command survives a reload.
+ * Malformed lines are skipped: the log is append-only JSON, and a partial
+ * write must not hide the rest.
+ */
+export function parseLogTail(raw: string, limit: number): Decision[] {
+	const decisions: Decision[] = [];
+	for (const line of raw.split("\n").filter((entry) => entry.trim())) {
+		try {
+			decisions.push(JSON.parse(line) as Decision);
+		} catch {
+			// Skip the unreadable line and keep the rest.
+		}
+	}
+	return decisions.slice(-limit);
+}
+
 function excerpt(prompt: string): string {
 	const flat = prompt.replace(/\s+/g, " ").trim();
 	return flat.length <= PROMPT_EXCERPT_CHARS ? flat : `${flat.slice(0, PROMPT_EXCERPT_CHARS - 1)}…`;

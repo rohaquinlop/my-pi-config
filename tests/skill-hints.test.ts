@@ -26,7 +26,13 @@ import {
 	type SkillSource,
 } from "../agent/extensions/lib/skill-hints.ts";
 import { evaluateGate, SKILL_GATES, type CommandRunner } from "../agent/extensions/lib/skill-gates.ts";
-import { createSkillHintsRunner, type Decision } from "../agent/extensions/lib/skill-hints-runner.ts";
+import {
+	createSkillHintsRunner,
+	parseLogTail,
+	renderDecisionsMarkdown,
+	summarizeDecisions,
+	type Decision,
+} from "../agent/extensions/lib/skill-hints-runner.ts";
 import { parseAgentFrontmatter } from "./frontmatter-stub.ts";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -428,4 +434,33 @@ test("runner: recent decisions are readable for the status command", () => {
 	runner.decide(realSources(), "/repo");
 	assert.equal(runner.recentDecisions(5).length, 1);
 	assert.equal(runner.recentDecisions(5)[0].skill, "git-commit");
+});
+
+test("status: the summary counts hints and skips", () => {
+	const hint: Decision = { ts: 1, prompt: "p", skill: "git-commit", phrase: "commit the changes", tier: "strong", outcome: "hint", reason: "hint" };
+	const skip: Decision = { ts: 2, prompt: "p", skill: "create-pr", phrase: "create a PR", tier: "strong", outcome: "skip", reason: "gate:default-branch" };
+	assert.equal(summarizeDecisions([]), "no decisions yet");
+	assert.equal(summarizeDecisions([hint]), "1 decision · 1 hint, 0 skips");
+	assert.equal(summarizeDecisions([hint, hint, skip]), "3 decisions · 2 hints, 1 skip");
+});
+
+test("status: the body lists each decision and the log path", () => {	const hint: Decision = { ts: 1, prompt: "commit the changes", skill: "git-commit", phrase: "commit the changes", tier: "strong", outcome: "hint", reason: "hint" };
+	const skip: Decision = { ts: 2, prompt: "create a PR", skill: "create-pr", phrase: "create a PR", tier: "strong", outcome: "skip", reason: "gate:default-branch" };
+	const body = renderDecisionsMarkdown([hint, skip], "/var/skill-hints.log");
+	assert.match(body, /\*\*hint\*\* · git-commit · strong · "commit the changes" — commit the changes/);
+	assert.match(body, /skip · create-pr · strong · gate:default-branch/);
+	assert.match(body, /Log: `\/var\/skill-hints\.log`/);
+	assert.match(renderDecisionsMarkdown([], "/l"), /No decisions yet this session/);
+});
+
+test("status: the log tail survives malformed lines and a limit", () => {
+	const line = (outcome: string, skill: string) =>
+		JSON.stringify({ ts: 1, prompt: "p", skill, phrase: "x", tier: "strong", outcome, reason: outcome });
+	const raw = [line("hint", "git-commit"), "not json", line("skip", "init"), ""].join("\n");
+	assert.deepEqual(
+		parseLogTail(raw, 5).map((decision) => decision.skill),
+		["git-commit", "init"],
+	);
+	assert.deepEqual(parseLogTail(raw, 1).map((decision) => decision.skill), ["init"]);
+	assert.deepEqual(parseLogTail("", 5), []);
 });

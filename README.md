@@ -123,7 +123,7 @@ model. It often skips it, so a typed `/skill:name` is the only reliable path.
   `/skill:name`, or when the session already read that `SKILL.md`.
 - Any error means no hint. The prompt always proceeds untouched.
 - Every decision lands in `agent/var/skill-hints.log`; `/skill-hints:status`
-  shows the tail of this session.
+  appends a collapsible entry with the last 10 log lines and the log path.
 
 **Writing the trigger clause.** A skill opts in by ending its `description`
 with quoted user phrasings and an optional veto list:
@@ -361,7 +361,7 @@ silently and Pi behavior is unchanged. The package's own end-to-end check is
 
 - `/effort [off|minimal|low|medium|high|xhigh|max|current]` — set/show reasoning effort (pi built-in).
 - `/working-words [on|off|default]` — toggle real-time tool activity display.
-- `/skill-hints:status` — show the last skill-hint decisions for this session.
+- `/skill-hints:status` — append a collapsible entry with the last skill-hint decisions from the log, plus its path. The entry stays out of the model's context.
 - `/be-terse:mode [ste|caveman|noterse]` — set the response-style mode (pi-be-terse).
 - `/compact` — compact the conversation.
 - `/reload` — reload extensions and configuration.
