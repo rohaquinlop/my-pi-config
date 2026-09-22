@@ -46,7 +46,7 @@ export default function (pi: ExtensionAPI) {
 
 	/** True when a line reads like a failure. Used only for color. */
 	function isFailureLine(line: string): boolean {
-		return /\b(error|failed|failure|exception|traceback|panic|fatal)\b/i.test(line);
+		return /\b(errors?|failed|failures?|exceptions?|traceback|panic|fatal|err)\b/i.test(line);
 	}
 
 	// ── Read tool ──
@@ -124,7 +124,7 @@ export default function (pi: ExtensionAPI) {
 			let text = theme.fg("toolTitle", `[bash] `);
 			text += theme.fg("accent", `$ ${shown.join("\n")}`);
 			if (shown.length < lines.length) {
-				text += theme.fg("muted", ` ... (${lines.length - shown.length} more lines)`);
+				text += theme.fg("muted", ` ... (${lines.length - shown.length} more lines, ${keyHint("app.tools.expand", "to expand")})`);
 			}
 			return new Text(text, 0, 0);
 		},
