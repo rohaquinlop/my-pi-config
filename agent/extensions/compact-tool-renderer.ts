@@ -12,7 +12,7 @@
  */
 
 import type { BashToolDetails, EditToolDetails, ExtensionAPI, FindToolDetails, GrepToolDetails, LsToolDetails, ReadToolDetails } from "@earendil-works/pi-coding-agent";
-import { createBashTool, createEditTool, createFindTool, createGrepTool, createLsTool, createReadTool, createWriteTool } from "@earendil-works/pi-coding-agent";
+import { createBashTool, createEditTool, createFindTool, createGrepTool, createLsTool, createReadTool, createWriteTool, keyHint } from "@earendil-works/pi-coding-agent";
 import { Text } from "@earendil-works/pi-tui";
 
 export default function (pi: ExtensionAPI) {
@@ -42,6 +42,11 @@ export default function (pi: ExtensionAPI) {
 		} else if (c.text.startsWith("__PI_BLOCKED__")) {
 			c.text = c.text.slice("__PI_BLOCKED__".length);
 		}
+	}
+
+	/** True when a line reads like a failure. Used only for color. */
+	function isFailureLine(line: string): boolean {
+		return /\b(error|failed|failure|exception|traceback|panic|fatal)\b/i.test(line);
 	}
 
 	// ── Read tool ──
@@ -88,15 +93,11 @@ export default function (pi: ExtensionAPI) {
 				text += theme.fg("warning", ` (truncated ${details.truncation.totalLines})`);
 			}
 
-			// Show first N lines as preview (only in expanded view)
+			// Everything when expanded, a hint when collapsed.
 			if (expanded) {
-				const previewLines = lines.slice(0, 5);
-				if (previewLines.length > 0 && previewLines.some((l) => l.trim())) {
-					for (const line of previewLines) {
-						text += `\n${theme.fg("dim", line)}`;
-					}
-					if (count > 5) text += `\n${theme.fg("muted", `... ${count - 5} more`)}`;
-				}
+				for (const line of lines) text += `\n${theme.fg("dim", line)}`;
+			} else if (count > 0) {
+				text += theme.fg("muted", ` (${keyHint("app.tools.expand", "to view")})`);
 			}
 
 			return new Text(text, 0, 0);
@@ -116,10 +117,15 @@ export default function (pi: ExtensionAPI) {
 			return originalBash.execute(toolCallId, params, signal, onUpdate);
 		},
 
-		renderCall(args, theme) {
+		renderCall(args, theme, context) {
+			const command = String(args.command ?? "");
+			const lines = command.split("\n");
+			const shown = !context.expanded && lines.length > 3 ? lines.slice(0, 3) : lines;
 			let text = theme.fg("toolTitle", `[bash] `);
-			const cmd = args.command.length > 90 ? `${args.command.slice(0, 87)}...` : args.command;
-			text += theme.fg("accent", `$ ${cmd}`);
+			text += theme.fg("accent", `$ ${shown.join("\n")}`);
+			if (shown.length < lines.length) {
+				text += theme.fg("muted", ` ... (${lines.length - shown.length} more lines)`);
+			}
 			return new Text(text, 0, 0);
 		},
 
@@ -136,8 +142,14 @@ export default function (pi: ExtensionAPI) {
 			// Match both "exit code: N" and "Command exited with code N"
 			const exitMatch = output.match(/(?:exit code|Command exited with code):? (\d+)/);
 			const exitCode = exitMatch ? parseInt(exitMatch[1], 10) : null;
-			const lines = output.split("\n").filter((l) => l.trim());
-			const lineCount = lines.length;
+			const failed = exitCode !== null && exitCode !== 0;
+
+			// The exit marker is not output. Count and preview the real lines.
+			const nonExitLines = output.split("\n").filter((l) => {
+				const t = l.trim();
+				return t && !t.startsWith("exit code:") && !t.startsWith("Command exited with code");
+			});
+			const lineCount = nonExitLines.length;
 
 			let text = "";
 			if (exitCode === null) {
@@ -153,22 +165,23 @@ export default function (pi: ExtensionAPI) {
 				text += theme.fg("warning", " truncated");
 			}
 
-			// Show last few lines (only in expanded view)
-			if (expanded) {
-				const outputLines = output.split("\n");
-				const nonExitLines = outputLines.filter((l) => {
-					const t = l.trim();
-					return t && !t.startsWith("exit code:") && !t.startsWith("Command exited with code");
-				});
-				if (nonExitLines.length > 0) {
-					const maxPreview = Math.min(nonExitLines.length, 3);
-					const preview = nonExitLines.slice(-maxPreview);
-					for (const line of preview) {
-						text += `\n${theme.fg("dim", line)}`;
-					}
-					if (nonExitLines.length > 3) {
-						text += `\n${theme.fg("muted", `... ${nonExitLines.length - 3} more`)}`;
-					}
+			// Show the first few lines collapsed, everything when expanded. A failed
+			// command previews its tail instead: errors sit at the end of the output.
+			if (nonExitLines.length > 0) {
+				const shown = expanded
+					? nonExitLines
+					: failed
+						? nonExitLines.slice(-3)
+						: nonExitLines.slice(0, 3);
+				const hidden = nonExitLines.length - shown.length;
+				if (hidden > 0 && failed && !expanded) {
+					text += `\n${theme.fg("muted", `  ... ${hidden} earlier line${hidden === 1 ? "" : "s"} (${keyHint("app.tools.expand", "to expand")})`)}`;
+				}
+				for (const line of shown) {
+					text += `\n  ${theme.fg(isFailureLine(line) ? "error" : "dim", line)}`;
+				}
+				if (hidden > 0 && !(failed && !expanded)) {
+					text += `\n${theme.fg("muted", `  ... ${hidden} more line${hidden === 1 ? "" : "s"} (${keyHint("app.tools.expand", "to expand")})`)}`;
 				}
 			}
 
@@ -304,13 +317,11 @@ export default function (pi: ExtensionAPI) {
 				text += theme.fg("warning", " (truncated)");
 			}
 
-			// Show first few lines (only in expanded view)
+			// Everything when expanded, a hint when collapsed.
 			if (expanded) {
-				const preview = lines.slice(0, 3);
-				for (const line of preview) {
-					text += `\n${theme.fg("dim", line)}`;
-				}
-				if (count > 3) text += `\n${theme.fg("muted", `... ${count - 3} more`)}`;
+				for (const line of lines) text += `\n${theme.fg("dim", line)}`;
+			} else if (count > 0) {
+				text += theme.fg("muted", ` (${keyHint("app.tools.expand", "to view")})`);
 			}
 
 			return new Text(text, 0, 0);
@@ -354,13 +365,11 @@ export default function (pi: ExtensionAPI) {
 				text += theme.fg("warning", " (truncated)");
 			}
 
-			// Show first few entries (only in expanded view)
+			// Everything when expanded, a hint when collapsed.
 			if (expanded) {
-				const preview = lines.slice(0, 5);
-				for (const line of preview) {
-					text += `\n${theme.fg("dim", line)}`;
-				}
-				if (count > 5) text += `\n${theme.fg("muted", `... ${count - 5} more`)}`;
+				for (const line of lines) text += `\n${theme.fg("dim", line)}`;
+			} else if (count > 0) {
+				text += theme.fg("muted", ` (${keyHint("app.tools.expand", "to view")})`);
 			}
 
 			return new Text(text, 0, 0);
@@ -405,13 +414,11 @@ export default function (pi: ExtensionAPI) {
 				text += theme.fg("warning", " (truncated)");
 			}
 
-			// Show first few results (only in expanded view)
+			// Everything when expanded, a hint when collapsed.
 			if (expanded) {
-				const preview = lines.slice(0, 5);
-				for (const line of preview) {
-					text += `\n${theme.fg("dim", line)}`;
-				}
-				if (count > 5) text += `\n${theme.fg("muted", `... ${count - 5} more`)}`;
+				for (const line of lines) text += `\n${theme.fg("dim", line)}`;
+			} else if (count > 0) {
+				text += theme.fg("muted", ` (${keyHint("app.tools.expand", "to view")})`);
 			}
 
 			return new Text(text, 0, 0);

@@ -66,7 +66,7 @@ This repository contains global Pi agent settings, instructions, extensions, ski
 
 | Extension | Description |
 |---|---|
-| `compact-tool-renderer.ts` | Overrides default `read`/`bash`/`edit`/`write`/`grep`/`ls`/`find` tool output with a single-line compact format, removing default box/padding for a cleaner TUI. |
+| `compact-tool-renderer.ts` | Overrides default `read`/`bash`/`edit`/`write`/`grep`/`ls`/`find` tool output with a compact format, removing default box/padding for a cleaner TUI. Bash shows the full command and a short output preview: the first three lines on success, the last three on failure, with failing lines in red. `ctrl+o` (or a click on the row) expands a tool row to its full output. |
 | `working-words.ts` | Displays a real-time animated status line showing the current tool activity (e.g. "Reading file.ts", "Running npm test"). Controlled by `/working-words on\|off\|default`. |
 | `plan-clarifier-ui.ts` | Registers the `clarification_ui` tool with ↑↓ keyboard navigation, Space/Enter selection, custom typed answers, dig-deeper follow-up, and leave-to-agent delegation. |
 | `herdr-agent-state.ts` | Vendor-managed integration that reports agent state (working/blocked/idle) to herdr over a unix socket. Overwritten on herdr reinstall — don't edit. |
