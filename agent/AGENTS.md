@@ -4,22 +4,6 @@
 > [`README.md`](../README.md): the extension tool list and the extension runtime
 > dependency steps.
 
-## Available Skills
-
-Skills load on-demand when a task matches their description. Use `read` to load a
-skill's `SKILL.md` for full instructions. Resolve relative paths in skill files
-against the skill directory.
-
-| Skill | Purpose |
-|---|---|
-| `create-pr` | GitHub PR creation with generated title/body from `git diff` |
-| `git-commit` | Conventional Commits workflow — load before any `git commit` |
-| `hallmark` | Anti-AI-slop design for pages, audits, redesigns |
-| `handoff` | Compact conversation into a handoff document for another agent |
-| `init` | Scan a project and generate or update its `AGENTS.md` |
-| `plan-clarifier` | Interactive plan clarification with multiple-choice UI |
-| `release-notes` | Generate release notes and publish via `gh release create` |
-
 ## Agent Conventions
 
 ### Implementation Completeness
