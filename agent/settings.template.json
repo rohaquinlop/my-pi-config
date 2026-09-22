@@ -2,6 +2,7 @@
   "theme": "akane",
   "defaultThinkingLevel": "high",
   "hideThinkingBlock": true,
+  "defaultTools": ["read", "bash", "edit", "write", "ls"],
   "packages": [
     "git:github.com/rohaquinlop/pi-deepseek-cache",
     "git:github.com/rohaquinlop/pi-sdd",
