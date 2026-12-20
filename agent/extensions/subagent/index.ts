@@ -590,7 +590,8 @@ const ChainItem = Type.Object({
 });
 
 const AgentScopeSchema = StringEnum(["user", "project", "both"] as const, {
-	description: 'Which agent directories to use. Default: "both" includes project roles from .agents/agents.',
+	description:
+		'Which agent directories to use. Default: "both" includes project roles from .agents/agents, which require interactive confirmation.',
 	default: "both",
 });
 
@@ -600,9 +601,6 @@ const SubagentParams = Type.Object({
 	tasks: Type.Optional(Type.Array(TaskItem, { description: "Array of {agent, task} for parallel execution" })),
 	chain: Type.Optional(Type.Array(ChainItem, { description: "Array of {agent, task} for sequential execution" })),
 	agentScope: Type.Optional(AgentScopeSchema),
-	confirmProjectAgents: Type.Optional(
-		Type.Boolean({ description: "Prompt before running project-local agents. Default: true.", default: true }),
-	),
 	cwd: Type.Optional(Type.String({ description: "Working directory for the agent process (single mode)" })),
 });
 
@@ -621,7 +619,7 @@ export default function (pi: ExtensionAPI) {
 			"Delegate tasks to specialized subagents with isolated context.",
 			"Modes: single (agent + task), parallel (tasks array), chain (sequential with {previous} placeholder).",
 			`Agent scope "user" loads from ${path.join(getAgentDir(), "agents")}.`,
-			`Project-local agents load from .agents/agents by default (agentScope "both").`,
+			`Project-local agents load from .agents/agents by default (agentScope "both") and require interactive confirmation.`,
 		].join(" "),
 		parameters: SubagentParams,
 
@@ -633,7 +631,6 @@ export default function (pi: ExtensionAPI) {
 			};
 			const discovery = discoverAgents(ctx.cwd, agentScope);
 			const agents = discovery.agents;
-			const confirmProjectAgents = params.confirmProjectAgents ?? true;
 
 			const hasChain = (params.chain?.length ?? 0) > 0;
 			const hasTasks = (params.tasks?.length ?? 0) > 0;
@@ -669,7 +666,7 @@ export default function (pi: ExtensionAPI) {
 			);
 			const resolvedSingle = params.agent ? resolveAgent(ctx.cwd, agentScope, params.agent, params.cwd) : undefined;
 
-			if ((agentScope === "project" || agentScope === "both") && confirmProjectAgents && ctx.hasUI) {
+			if (agentScope === "project" || agentScope === "both") {
 				let selectedAgents: ResolvedAgent[] = [];
 				if (hasChain) selectedAgents = resolvedChain;
 				else if (hasTasks) selectedAgents = resolvedTasks;
@@ -681,15 +678,14 @@ export default function (pi: ExtensionAPI) {
 					}
 				}
 
-				const trustedProjectAgentsDir =
-					ctx.isProjectTrusted() && discovery.projectAgentsDir
-						? fs.realpathSync(discovery.projectAgentsDir)
-						: undefined;
-				const projectAgentsRequested = Array.from(projectAgentsByPath.values()).filter(
-					(agent) =>
-						!trustedProjectAgentsDir || fs.realpathSync(path.dirname(agent.filePath)) !== trustedProjectAgentsDir,
-				);
+				const projectAgentsRequested = Array.from(projectAgentsByPath.values());
 				if (projectAgentsRequested.length > 0) {
+					if (!ctx.hasUI) {
+						return {
+							content: [{ type: "text", text: "Canceled: project-local agents require interactive approval." }],
+							details: makeDetails(hasChain ? "chain" : hasTasks ? "parallel" : "single")([]),
+						};
+					}
 					const sources = projectAgentsRequested.map((agent) => `- ${agent.name}: ${agent.filePath}`).join("\n");
 					const ok = await ctx.ui.confirm(
 						"Run project-local agents?",
