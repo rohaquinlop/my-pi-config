@@ -17,4 +17,7 @@ Local changes:
   They get the read-only `readonly_bash` tool instead of `bash`.
 
 Agent definitions are Markdown files with `name`, `description`, optional
-`tools`, optional `model`, and optional `readonly` frontmatter.
+`tools`, `model`, `thinking`, `readonly`, `timeoutSeconds`, and `maxTurns`
+frontmatter. `thinking` overrides the inherited thinking level. The extension
+stops a child after `timeoutSeconds` (default 1800) or `maxTurns` (default
+120) and returns partial output with a failed status.

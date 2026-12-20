@@ -5,6 +5,7 @@
 
 import * as fs from "node:fs";
 import * as path from "node:path";
+import type { ThinkingLevel } from "@earendil-works/pi-agent-core";
 import { getAgentDir, parseFrontmatter } from "@earendil-works/pi-coding-agent";
 
 export type AgentScope = "user" | "project" | "both";
@@ -14,7 +15,10 @@ export interface AgentConfig {
 	description: string;
 	tools?: string[];
 	model?: string;
+	thinking?: ThinkingLevel;
 	readonly?: boolean;
+	timeoutSeconds?: number;
+	maxTurns?: number;
 	systemPrompt: string;
 	source: "user" | "project";
 	filePath: string;
@@ -38,8 +42,13 @@ type AgentFrontmatter = {
 	description?: unknown;
 	tools?: unknown;
 	model?: unknown;
+	thinking?: unknown;
 	readonly?: unknown;
+	timeoutSeconds?: unknown;
+	maxTurns?: unknown;
 };
+
+const THINKING_LEVELS: readonly ThinkingLevel[] = ["off", "minimal", "low", "medium", "high", "xhigh", "max"];
 
 /**
  * Normalize a frontmatter `tools` value to a list of tool names.
@@ -60,6 +69,20 @@ function parseToolList(value: unknown): string[] | undefined {
 		.map((t) => t.trim())
 		.filter(Boolean);
 	return tools.length > 0 ? tools : undefined;
+}
+
+function parseThinkingLevel(value: unknown): ThinkingLevel | undefined {
+	return typeof value === "string" && (THINKING_LEVELS as readonly string[]).includes(value)
+		? (value as ThinkingLevel)
+		: undefined;
+}
+
+function parsePositiveNumber(value: unknown): number | undefined {
+	return typeof value === "number" && Number.isFinite(value) && value > 0 ? value : undefined;
+}
+
+function parsePositiveInteger(value: unknown): number | undefined {
+	return typeof value === "number" && Number.isInteger(value) && value > 0 ? value : undefined;
 }
 
 function loadAgentsFromDir(dir: string, source: "user" | "project"): AgentConfig[] {
@@ -99,7 +122,10 @@ function loadAgentsFromDir(dir: string, source: "user" | "project"): AgentConfig
 			description: frontmatter.description,
 			tools: parseToolList(frontmatter.tools),
 			model: typeof frontmatter.model === "string" ? frontmatter.model : undefined,
+			thinking: parseThinkingLevel(frontmatter.thinking),
 			readonly: frontmatter.readonly === true,
+			timeoutSeconds: parsePositiveNumber(frontmatter.timeoutSeconds),
+			maxTurns: parsePositiveInteger(frontmatter.maxTurns),
 			systemPrompt: body,
 			source,
 			filePath,

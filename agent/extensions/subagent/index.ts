@@ -41,6 +41,8 @@ const MAX_CONCURRENCY = 4;
 const COLLAPSED_ITEM_COUNT = 10;
 const PER_TASK_OUTPUT_CAP = 50 * 1024;
 const TRUNCATION_NOTICE_RESERVE = 256;
+const DEFAULT_TIMEOUT_SECONDS = 30 * 60;
+const DEFAULT_MAX_TURNS = 120;
 
 function formatTokens(count: number): string {
 	if (count < 1000) return count.toString();
@@ -391,12 +393,13 @@ async function runSingleAgent(
 	const inheritsDispatchConfig = !agent.model;
 	const model = agent.model ?? dispatchDefaults.model;
 	if (model) args.push("--model", model);
-	if (inheritsDispatchConfig && dispatchDefaults.thinkingLevel) {
-		args.push("--thinking", dispatchDefaults.thinkingLevel);
-	}
+	const thinkingLevel = agent.thinking ?? (inheritsDispatchConfig ? dispatchDefaults.thinkingLevel : undefined);
+	if (thinkingLevel) args.push("--thinking", thinkingLevel);
 	if (agent.readonly) args.push("--no-extensions", "--extension", readonlyBashExtensionPath);
 	const tools = resolveAgentTools(agent);
 	if (tools && tools.length > 0) args.push("--tools", tools.join(","));
+	const timeoutMs = (agent.timeoutSeconds ?? DEFAULT_TIMEOUT_SECONDS) * 1000;
+	const maxTurns = agent.maxTurns ?? DEFAULT_MAX_TURNS;
 
 	let tmpPromptDir: string | null = null;
 	let tmpPromptPath: string | null = null;
@@ -437,12 +440,16 @@ async function runSingleAgent(
 		args.push(`Task: ${task}`);
 		emitUpdate();
 		let wasAborted = false;
+		let timedOut = false;
+		let turnLimitReached = false;
 		const outcome = await new Promise<ProcessOutcome>((resolve) => {
 			const invocation = getPiInvocation(args);
 			let settled = false;
 			let exited = false;
 			let closed = false;
 			let killTimer: ReturnType<typeof setTimeout> | undefined;
+			let timeoutTimer: ReturnType<typeof setTimeout> | undefined;
+			let proc: ReturnType<typeof spawn>;
 			let buffer = "";
 
 			const processLine = (line: string) => {
@@ -475,27 +482,39 @@ async function runSingleAgent(
 					if (!currentResult.model) currentResult.model = message.model;
 					currentResult.stopReason = message.stopReason;
 					currentResult.errorMessage = message.errorMessage;
+					if (currentResult.usage.turns >= maxTurns) {
+						stopProcess("turn-limit");
+					}
 				}
 				emitUpdate();
 			};
 
-			let proc: ReturnType<typeof spawn>;
 			const finish = (result: ProcessOutcome) => {
 				if (settled) return;
 				settled = true;
 				closed = true;
 				if (killTimer) clearTimeout(killTimer);
+				if (timeoutTimer) clearTimeout(timeoutTimer);
 				if (signal) signal.removeEventListener("abort", abortProcess);
 				resolve(result);
 			};
-			const abortProcess = () => {
+			const stopProcess = (reason: "aborted" | "timeout" | "turn-limit") => {
 				if (closed || exited || proc.exitCode !== null || proc.signalCode !== null) return;
 				if (!proc.kill("SIGTERM")) return;
-				wasAborted = true;
+				if (reason === "aborted") {
+					wasAborted = true;
+				} else if (reason === "timeout") {
+					timedOut = true;
+					currentResult.errorMessage ||= `Subagent timed out after ${Math.round(timeoutMs / 1000)}s`;
+				} else {
+					turnLimitReached = true;
+					currentResult.errorMessage ||= `Subagent stopped after ${maxTurns} turns`;
+				}
 				killTimer = setTimeout(() => {
 					if (!closed && !exited) proc.kill("SIGKILL");
 				}, 5000);
 			};
+			const abortProcess = () => stopProcess("aborted");
 
 			try {
 				proc = spawn(invocation.command, invocation.args, {
@@ -511,6 +530,8 @@ async function runSingleAgent(
 				});
 				return;
 			}
+
+			timeoutTimer = setTimeout(() => stopProcess("timeout"), timeoutMs);
 
 			proc.stdout?.on("data", (data) => {
 				// Split only the new text, so a long line arriving in many chunks is not rescanned per chunk.
@@ -548,6 +569,8 @@ async function runSingleAgent(
 		} else if (outcome.spawnError) {
 			currentResult.status = "failed";
 			currentResult.errorMessage = `Failed to spawn subagent: ${outcome.spawnError.message}`;
+		} else if (timedOut || turnLimitReached) {
+			currentResult.status = "failed";
 		} else if (outcome.signal) {
 			currentResult.status = "failed";
 			currentResult.errorMessage ||= `Subagent terminated by signal ${outcome.signal}`;
