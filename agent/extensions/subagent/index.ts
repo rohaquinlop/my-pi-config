@@ -482,7 +482,7 @@ async function runSingleAgent(
 					if (!currentResult.model) currentResult.model = message.model;
 					currentResult.stopReason = message.stopReason;
 					currentResult.errorMessage = message.errorMessage;
-					if (currentResult.usage.turns >= maxTurns) {
+					if (currentResult.usage.turns >= maxTurns && currentResult.stopReason === "toolUse") {
 						stopProcess("turn-limit");
 					}
 				}
