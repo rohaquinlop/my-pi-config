@@ -594,7 +594,7 @@ const ChainItem = Type.Object({
 
 const AgentScopeSchema = StringEnum(["user", "project", "both"] as const, {
 	description:
-		'Which agent directories to use. Default: "both" includes project roles from .agents/agents, which require interactive confirmation.',
+		'Which agent directories to use. Default: "both" includes project roles from .agents/agents. Untrusted projects require interactive confirmation for project roles.',
 	default: "both",
 });
 
