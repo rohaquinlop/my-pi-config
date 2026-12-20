@@ -25,10 +25,20 @@
 
 This gate applies in every repository before any push or pull request.
 
-- Commit locally before review. The review covers `HEAD` against the target branch merge base.
+- Commit locally before review. The first review covers `HEAD` against the target branch merge base.
 - Run a fresh `reviewer` subagent with the `pre-push-review` skill at the current `HEAD`.
 - The main Pi session calls the `subagent` tool. Subagents do not call subagents.
-- If the review finds problems, fix them, commit, and rerun a fresh review at the new `HEAD`.
+- Label each finding as blocking or non-blocking. The lead makes the final triage.
+- A blocking finding is a contract violation, wrong behavior, regression, or shared-path risk.
+- A non-blocking finding is an edge case outside the contract, cleanup, or a pre-existing problem.
+- Fix blocking findings, commit, and rerun a fresh review at the new `HEAD`.
 - If `HEAD` changes for any reason after review, rerun a fresh review at the new `HEAD`.
-- Do not push or open a pull request without a clean review at the current `HEAD`.
-- Record the reviewed SHA/tree and result in the PR body and the final report.
+- For a follow-up review, pass the last reviewed SHA, prior findings, and target branch.
+- Ask the reviewer to review `<last-reviewed-sha>..HEAD` plus affected callers and invariants.
+- Record new findings outside that delta as deferred. They do not block the push unless the user promotes them.
+- After two finding rounds, check convergence. Escalate if findings do not shrink or scope grows.
+- At escalation, ask the user to continue, split the change, or defer non-blocking findings.
+- If many necessary fixes remain, split the branch or issue. Review each part with its own gate.
+- Stop when no blocking finding remains at the current `HEAD`. Record deferred findings.
+- Do not push or open a pull request while a blocking finding is open at the current `HEAD`.
+- Record the reviewed SHA/tree, scope endpoints, result, and deferred findings in the PR body and final report.

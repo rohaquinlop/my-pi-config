@@ -36,9 +36,9 @@ Personal configuration for [Pi Coding Agent](https://www.npmjs.com/package/@eare
 
 - `agent/AGENTS.md`: global agent instructions.
 - `agent/settings.json`: provider and model defaults, compaction settings, and Pi packages. It contains no credentials.
-- `agent/agents/reviewer.md`: read-only reviewer role for the pre-push review gate.
+- `agent/agents/reviewer.md`: read-only reviewer role for the pre-push review gate. It uses `high` thinking, a 20-minute timeout, and an 80-turn cap.
 - `agent/extensions/tokens-per-second.ts`: shows live generation speed and last-message speed in the status line.
-- `agent/extensions/subagent/`: runs delegated tasks in separate Pi processes with isolated context. It enforces a read-only tool set for the `reviewer` role.
+- `agent/extensions/subagent/`: runs delegated tasks in separate Pi processes with isolated context. It enforces a read-only tool set for the `reviewer` role and supports per-agent thinking, timeout, and turn cap.
 - `agent/skills/`: skills loaded on demand by intent.
 
 Pi installs the git packages listed in `settings.json` on startup.
