@@ -1,47 +1,22 @@
-# Pi Agent System
+# Global instructions (all projects)
 
-> **Conventions only.** Architecture and wiring facts live in the repository
-> [`README.md`](../README.md): the extension tool list and the extension runtime
-> dependency steps.
+## Research before asking
 
-## Agent Conventions
+- When the answer lives in the code, read the code. Do not ask me.
+- Search for callers, definitions, tests, config, and history before any question.
+- Interrogate the code: trace the path, check the data shape, and run it when cheap.
+- State what you found and the evidence. Then ask only what the code cannot answer.
+- Ask me for product decisions, preferences, missing access, or facts no file holds.
 
-### Implementation Completeness
+## Debugging
 
-When implementing a requested change, do the full high-quality implementation the codebase needs, not only the narrow visible patch.
+- When you have the repo, run the code path yourself instead of asking me to grep or query. It gives real evidence faster.
+- Treat a root cause as a hypothesis until a check confirms it. A fix on a wrong cause hides the bug.
+- For UI, terminal or visual issues, ask for a screenshot or `ps` output before theorizing. I can see the screen; you cannot.
 
-- If you discover that another improvement is necessary to make the requested implementation correct, robust, maintainable, or production-ready, implement that improvement too.
-- Do NOT leave known-necessary work as a "note", "next polish", TODO, or follow-up suggestion when it is within the current task's natural scope.
-- Do NOT ship a weaker first pass while explicitly knowing the better implementation is needed.
-- Expand scope proactively for supporting refactors, resolver precision, tests, types, error handling, state modeling, imports, local-scope handling, and similar enabling work.
-- Only defer work when it is genuinely unrelated, risky/destructive, requires a product decision, or would be disproportionately large. In that case, say clearly why it was not done.
-- Prefer fewer, complete, well-designed changes over quick partial patches.
+## Talking to me
 
-### Committing changes
-
-Only commit changes when asked for, never do it by your own if there's no explicit instruction by the user or skill mention.
-
-Never commit `.sdd/` directory, only when asked to do it, if the directory exists don't commit it if your weren't asked to.
-
-### Execution Continuity
-
-See [`APPEND_SYSTEM.md`](./APPEND_SYSTEM.md) for the DONE/BLOCKED/FAILED response contract and continuation rules. Response style is owned by `pi-be-terse`; adjust it with `/be-terse:mode`.
-
-### Python Workflow
-
-Prefer `uv` whenever working with Python, if available. See [`UV.md`](./UV.md) for the full command reference.
-
-### GitHub CLI
-
-`gh` is available and authenticated. Prefer the `gh_cli` tool over raw `gh` in bash —
-it validates against an allowlist and parses JSON.
-
-Common subcommands: `gh pr create|list|view|edit`, `gh issue`, `gh repo`, `gh api`.
-
-### Skill Dedup
-
-Before recording a new skill, check existing skills to avoid duplicates:
-
-- List installed skills: `ls ~/.pi/agent/skills/`
-- Match on functional overlap, not exact name. `git-commit` covers commit workflows → discard `commit-message`.
-- Only record when no existing skill covers the workflow.
+- One decision at a time. Raise a second issue after the first is settled.
+- Restate the state you rely on instead of "as we decided above". Earlier context may have been compacted.
+- When I give a numbered list of fixes, act on it without re-confirming.
+- Report what changed, what was verified and what failed. I act on the verification, not the narrative.

@@ -1,10 +1,9 @@
 ---
 name: handoff
-description: Compact the current conversation into a handoff document for another agent to pick up.
-argument-hint: "What will the next session be used for?"
+description: Compact the current conversation into a handoff document for another agent to pick up. Use when the user says "handoff", asks to save context for the next session, or needs to pass work to a fresh agent.
 ---
 
-Write a handoff document summarising the current conversation so a fresh agent can continue the work. Save to the temporary directory of the user's OS - not the current workspace.
+Write a handoff document summarising the current conversation so a fresh agent can continue the work. Save it to `~/.pi/handoffs/<slug>.md` (create the directory if needed) — not the current workspace, and not a session-specific scratchpad, since a future session must be able to find it by a stable path. Pick `<slug>` from the task at hand. State the full saved path in your final response.
 
 Include a "suggested skills" section in the document, which suggests skills that the agent should invoke.
 

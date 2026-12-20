@@ -1,17 +1,35 @@
 ---
 name: create-pr
 description: >
-    Create a GitHub Pull Request with generated title/body from git diff.
-    Supports optional target branch (defaults to main). Invoke when the user says:
-    "create a PR", "open a PR", "open a pull request", "raise a PR", "submit the
-    changes via GitHub CLI". Do not use for: "review the PR", "merge the PR",
-    "close the PR".
+    Create a GitHub Pull Request, or write a PR description, with title/body generated
+    from the git diff. Supports optional target branch (defaults to main). Load it
+    before creating or writing a PR description. Invoke whenever the user asks to create a
+    PR, open a pull request, summarize branch changes, or submit changes via GitHub CLI.
 ---
 
 # Create PR
 
-Creates a GitHub Pull Request using `gh pr create`. Generates the PR title and body
-from `git diff`, writes it to `PR_DESCRIPTION.md`, then submits.
+Generates a PR title and body from `git diff`, writes it to `PR_DESCRIPTION.md` inside the git directory, then submits with `gh pr create`.
+
+If the user only asks for a description (e.g. "summarize the branch changes", "write a PR description"), stop after step 1 of the workflow — write `PR_DESCRIPTION.md` and do not create the PR.
+
+## Repo instructions take precedence
+
+Before generating anything, check for repo-local rules:
+
+- root `AGENTS.md`, `CLAUDE.md`, or `CONTRIBUTING.md`
+- `.github/pull_request_template.md` (or another PR template)
+- repo-local PR workflow skills (for example `pushing-commits-to-the-repo`)
+
+If the repo defines a PR workflow, title convention, template, label rules, or required sections, follow those instead of the generic template below. Do not double-run conflicting steps from a repo skill. Use the generic template only as a fallback.
+
+Set the output path once and use it throughout:
+
+```bash
+PR_DESCRIPTION_PATH="$(git rev-parse --git-dir)/PR_DESCRIPTION.md"
+```
+
+This keeps the file out of the working tree so it is never committed or left as untracked noise. In a worktree it lives in that worktree's git dir.
 
 ## Usage
 
@@ -27,24 +45,30 @@ Examples:
 When generating the PR description:
 
 1. Run `git diff <base>...HEAD` (where `<base>` is the target branch) to see all changes on this branch.
-2. Create or overwrite `PR_DESCRIPTION.md` in the repository root.
-3. Write the PR description into `PR_DESCRIPTION.md` following the format below.
+2. Create or overwrite `PR_DESCRIPTION_PATH` (`$(git rev-parse --git-dir)/PR_DESCRIPTION.md`).
+3. Write the PR description into `PR_DESCRIPTION_PATH`, following repo-local rules first and the fallback template below second.
 4. Final response must mention the file path and briefly summarize what was written.
 
 Output requirements:
 
-- MUST use the write tool to create or update `PR_DESCRIPTION.md`.
-- MUST NOT only print the PR description in chat unless the user explicitly asks for chat-only output.
-- If `PR_DESCRIPTION.md` was not written, the task is incomplete.
+- Use the write tool to create or update `PR_DESCRIPTION_PATH`.
+- Print the description only in chat when the user asks for chat-only output.
+- If `PR_DESCRIPTION_PATH` was not written, the task is incomplete.
 
 ### Template
 
-The file has two distinct sections — the title block and the body. The title is the first non-empty line after `## Title suggestion`. The body is everything from `## What` onwards.
+The file has a title block and a body block. The title is the first non-empty line after `## Title suggestion`. The body is everything after `## Body`.
+
+If the repo has its own PR template or conventions, use those structure rules instead of the headings below. In particular, follow the repo's title convention (for example an imperative sentence with no `fix:`/`feat:` prefix, wrapping code identifiers in backticks) and its issue-link placement. Never invent an issue reference: only add `Closes #<N>` when the branch actually resolves an issue (found in the user's request, branch name, commit messages, or an existing PR/issue link).
 
 ```markdown
 ## Title suggestion
 
-<short descriptive title here>
+<imperative sentence naming the change>
+
+## Body
+
+Closes #<issue-number>
 
 ## What
 
@@ -61,20 +85,50 @@ Brief context on why this change is needed.
 - Mention any files deleted or renamed
 ```
 
+Omit the `Closes #<issue-number>` line entirely when there is no issue.
+
+## Line wrapping — do not hard-wrap
+
+GitHub renders every newline in a PR body as a literal `<br>`. Hard-wrapped prose therefore displays with breaks mid-sentence, giving the description a ragged, "jumpy" look instead of clean full-width paragraphs.
+
+Write each paragraph, bullet, and numbered item as **one unwrapped line**, however long it gets, and let GitHub do the wrapping.
+
+- Do not wrap prose at 80 or 100 columns, even when the repo's code style does. That convention applies to code, not to PR bodies.
+- One bullet = one line. No indented continuation lines underneath a bullet.
+- Use blank lines only to separate blocks: between paragraphs, and around headings, lists, tables and code fences.
+- Table rows are single lines already — keep them that way.
+- Fenced code blocks are exempt; newlines inside them are literal and intended.
+
+The same applies to anything else GitHub renders as user content: issue bodies, PR comments, and review comments.
+
+Verify after posting, and expect `0`:
+
+```bash
+gh api repos/<owner>/<repo>/pulls/<n> \
+  -H "Accept: application/vnd.github.html+json" --jq '.body_html' \
+  | grep -o "<br>" | wc -l
+```
+
+## Scope — stick to the template
+
+Describe what the PR does, and nothing else. Do not invent sections beyond the applicable template (the repo's own template if present, otherwise the fallback above) — no reviewer notes, editorial asides, self-assessment, or commentary on work deliberately left undone or out of scope.
+
+If something like that seems worth saying, raise it with the user directly in conversation and let them decide whether it belongs in the PR.
+
 ## Workflow
 
-1. **Generate the PR description** following the format above — run `git diff <target-branch>...HEAD`, then create `PR_DESCRIPTION.md` with the title and body.
+1. **Generate the PR description** following the format above — run `git diff <target-branch>...HEAD`, then create `PR_DESCRIPTION_PATH` with the title and body.
 2. **Determine target branch**: if user specified a branch, use that; otherwise `main`.
-3. **Read `PR_DESCRIPTION.md`** to extract title and body:
+3. **Read `PR_DESCRIPTION_PATH`** to extract title and body:
    - **Title**: the first non-empty line after `## Title suggestion`. Do not include the header itself.
-   - **Body**: everything from `## What` onwards (inclusive). This excludes the `## Title suggestion` block entirely.
+   - **Body**: everything after `## Body` (inclusive of any leading `Closes #N` line). This excludes the `## Title suggestion` block entirely.
 
    Extraction example:
    ```bash
    # Title: first non-empty line after "## Title suggestion"
-   TITLE=$(sed -n '/^## Title suggestion/,/^##/{/^##/d;/^$/d;p;}' PR_DESCRIPTION.md | head -1)
-   # Body: everything from "## What" to end of file
-   BODY=$(sed -n '/^## What/,$p' PR_DESCRIPTION.md)
+   TITLE=$(sed -n '/^## Title suggestion/,/^##/{/^##/d;/^$/d;p;}' "$PR_DESCRIPTION_PATH" | head -1)
+   # Body: everything after "## Body" to end of file
+   BODY=$(awk '/^## Body$/{found=1;next} found{print}' "$PR_DESCRIPTION_PATH")
    ```
 4. **Create PR via `gh pr create`**:
 
@@ -89,7 +143,8 @@ Brief context on why this change is needed.
    - If the branch has no remote, prompt to push first with `git push -u origin HEAD`.
    - If `gh` is not authenticated, report error and stop.
 
-5. **Report result**: output the PR URL and a summary. Do NOT delete `PR_DESCRIPTION.md` — leave it for reference.
+5. **Verify line wrapping** with the `body_html` check above — expect `0`.
+6. **Report result**: output the PR URL and a summary. Leave `PR_DESCRIPTION_PATH` in place for reference.
 
 ## Edge Cases
 

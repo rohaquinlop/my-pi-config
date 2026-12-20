@@ -1,0 +1,22 @@
+{
+  "lastChangelogVersion": "1.10.0",
+  "defaultProvider": "deepseek",
+  "defaultModel": "deepseek-flash",
+  "packages": [
+    "git:github.com/rohaquinlop/pi-deepseek-cache",
+    "git:github.com/rohaquinlop/pi-be-terse"
+  ],
+  "compaction": {
+    "enabled": true,
+    "reserveTokens": 16384,
+    "keepRecentTokens": 20000,
+    "modelOverrides": {
+      "deepseek/deepseek-flash": {
+        "reserveTokens": 600000
+      },
+      "deepseek/deepseek-v4-pro": {
+        "reserveTokens": 600000
+      }
+    }
+  }
+}
