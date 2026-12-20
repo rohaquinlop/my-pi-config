@@ -33,7 +33,7 @@ const GIT_FORBIDDEN_OPTIONS = [
 	/^--filters(?:=|$)/,
 	/^--open-files-in-pager(?:=|$)/,
 	/^-o(?:=|$)/,
-	/^-O(?:=|$)/,
+	/^-[^-]*O/,
 ];
 
 const RG_FORBIDDEN_OPTIONS = [
@@ -179,6 +179,11 @@ function runCommand(
 	signal: AbortSignal | undefined,
 ): Promise<{ exitCode: number | null; output: string }> {
 	return new Promise((resolve, reject) => {
+		if (signal?.aborted) {
+			reject(new Error("Command aborted."));
+			return;
+		}
+
 		const child = spawn(executable, args, {
 			cwd,
 			env: commandEnv(),
@@ -186,20 +191,39 @@ function runCommand(
 			stdio: ["ignore", "pipe", "pipe"],
 		});
 		let output = "";
+		let timeoutTimer: ReturnType<typeof setTimeout> | undefined;
+		let killTimer: ReturnType<typeof setTimeout> | undefined;
 		const append = (chunk: Buffer) => {
 			if (output.length < MAX_OUTPUT_BYTES + 4096) output += chunk.toString("utf8");
 		};
+		const cleanup = () => {
+			if (timeoutTimer) clearTimeout(timeoutTimer);
+			if (killTimer) clearTimeout(killTimer);
+			signal?.removeEventListener("abort", onAbort);
+		};
+		const terminate = () => {
+			child.kill("SIGTERM");
+			if (!killTimer) {
+				killTimer = setTimeout(() => {
+					if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");
+				}, 1000);
+			}
+		};
+		const onAbort = () => terminate();
+
 		child.stdout.on("data", append);
 		child.stderr.on("data", append);
-		child.on("error", reject);
+		child.on("error", (error) => {
+			cleanup();
+			reject(error);
+		});
 
-		const timer = setTimeout(() => child.kill("SIGTERM"), COMMAND_TIMEOUT_MS);
-		const onAbort = () => child.kill("SIGTERM");
-		signal?.addEventListener("abort", onAbort, { once: true });
+		timeoutTimer = setTimeout(terminate, COMMAND_TIMEOUT_MS);
+		if (signal?.aborted) terminate();
+		else signal?.addEventListener("abort", onAbort, { once: true });
 
 		child.on("close", (code) => {
-			clearTimeout(timer);
-			signal?.removeEventListener("abort", onAbort);
+			cleanup();
 			resolve({ exitCode: code, output });
 		});
 	});
