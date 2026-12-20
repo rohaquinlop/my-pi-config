@@ -1,5 +1,5 @@
 /**
- * Agent discovery and configuration for Cognity.
+ * Agent discovery and configuration for the subagent extension.
  * Adapted from the Pi subagent example to load project roles from .agents/agents.
  */
 
