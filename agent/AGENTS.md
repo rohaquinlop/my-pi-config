@@ -20,3 +20,15 @@
 - Restate the state you rely on instead of "as we decided above". Earlier context may have been compacted.
 - When I give a numbered list of fixes, act on it without re-confirming.
 - Report what changed, what was verified and what failed. I act on the verification, not the narrative.
+
+## Pre-push review gate
+
+This gate applies in every repository before any push or pull request.
+
+- Commit locally before review. The review covers `HEAD` against the target branch merge base.
+- Run a fresh `reviewer` subagent with the `pre-push-review` skill at the current `HEAD`.
+- The main Pi session calls the `subagent` tool. Subagents do not call subagents.
+- If the review finds problems, fix them, commit, and rerun a fresh review at the new `HEAD`.
+- If `HEAD` changes for any reason after review, rerun a fresh review at the new `HEAD`.
+- Do not push or open a pull request without a clean review at the current `HEAD`.
+- Record the reviewed SHA/tree and result in the PR body and the final report.

@@ -40,6 +40,24 @@ Examples:
 - "Create a PR for staging" → targets `staging`
 - "Create a PR against release-v2" → targets `release-v2`
 
+## Preconditions
+
+Before creating a PR, the pre-push review must pass at the current `HEAD`.
+
+1. Check the current commit and tree:
+
+   ```bash
+   git rev-parse HEAD
+   git rev-parse 'HEAD^{tree}'
+   ```
+
+2. Confirm the latest pre-push review result was clean at that same `HEAD` and tree.
+3. If no review exists for the current `HEAD`, stop. Run a fresh `reviewer` subagent with the `pre-push-review` skill at the current `HEAD`.
+4. If `HEAD` changed since the reviewed commit, stop. Rerun a fresh `reviewer` subagent with the `pre-push-review` skill at the new `HEAD`.
+5. If the review reports findings, fix them, commit, and rerun the review at the new `HEAD`. Do not create the PR until a review is clean at the current `HEAD`.
+
+Record the reviewed SHA/tree and result in the PR body and the final report. The main Pi session calls the `subagent` tool; subagents do not call subagents.
+
 ## PR Description Format
 
 When generating the PR description:
@@ -83,6 +101,11 @@ Brief context on why this change is needed.
 - Bullet points of specific changes made
 - Group related changes together
 - Mention any files deleted or renamed
+
+## Validation
+
+- Commands run and their results
+- Pre-push review: `current at <full-head-sha>` (tree `<full-head-tree>`), or findings and their fixes
 ```
 
 Omit the `Closes #<issue-number>` line entirely when there is no issue.
@@ -119,7 +142,13 @@ If something like that seems worth saying, raise it with the user directly in co
 
 1. **Generate the PR description** following the format above — run `git diff <target-branch>...HEAD`, then create `PR_DESCRIPTION_PATH` with the title and body.
 2. **Determine target branch**: if user specified a branch, use that; otherwise `main`.
-3. **Read `PR_DESCRIPTION_PATH`** to extract title and body:
+3. **Confirm the pre-push review before creating the PR**:
+   - Read the reviewed SHA/tree and result from the latest clean pre-push review.
+   - Compare the reviewed SHA/tree with `git rev-parse HEAD` and `git rev-parse 'HEAD^{tree}'`.
+   - If no clean review exists for the current `HEAD`, stop and run a fresh `reviewer` subagent with the `pre-push-review` skill. Do not continue until it passes.
+   - If `HEAD` changed since the review, stop and rerun a fresh `reviewer` subagent at the new `HEAD`. Fix findings, commit, and rerun before continuing.
+   - Confirm the reviewed SHA/tree and result are in the `## Validation` section. If missing or stale, update the `## Validation` section in `PR_DESCRIPTION_PATH` before creating the PR.
+4. **Read `PR_DESCRIPTION_PATH`** to extract title and body:
    - **Title**: the first non-empty line after `## Title suggestion`. Do not include the header itself.
    - **Body**: everything after `## Body` (inclusive of any leading `Closes #N` line). This excludes the `## Title suggestion` block entirely.
 
@@ -130,7 +159,7 @@ If something like that seems worth saying, raise it with the user directly in co
    # Body: everything after "## Body" to end of file
    BODY=$(awk '/^## Body$/{found=1;next} found{print}' "$PR_DESCRIPTION_PATH")
    ```
-4. **Create PR via `gh pr create`**:
+5. **Create PR via `gh pr create`**:
 
    ```bash
    gh pr create \
@@ -143,8 +172,8 @@ If something like that seems worth saying, raise it with the user directly in co
    - If the branch has no remote, prompt to push first with `git push -u origin HEAD`.
    - If `gh` is not authenticated, report error and stop.
 
-5. **Verify line wrapping** with the `body_html` check above — expect `0`.
-6. **Report result**: output the PR URL and a summary. Leave `PR_DESCRIPTION_PATH` in place for reference.
+6. **Verify line wrapping** with the `body_html` check above — expect `0`.
+7. **Report result**: output the PR URL, the reviewed SHA/tree and result, and a summary. Leave `PR_DESCRIPTION_PATH` in place for reference.
 
 ## Edge Cases
 
@@ -155,6 +184,8 @@ If something like that seems worth saying, raise it with the user directly in co
 | Unpushed branch | Offer to push before creating PR |
 | `gh` not installed | Report error, suggest `brew install gh` |
 | `gh` not authenticated | Report error, suggest `gh auth login` |
+| Review missing for current `HEAD` | Stop and run a fresh `reviewer` subagent with `pre-push-review` |
+| `HEAD` changed since review | Stop and rerun a fresh `reviewer` subagent at the new `HEAD` |
 
 ## Parameter Detection
 
