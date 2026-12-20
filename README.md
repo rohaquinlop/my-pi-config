@@ -18,7 +18,8 @@ Personal configuration for [Pi Coding Agent](https://www.npmjs.com/package/@eare
     │   └── subagent/
     │       ├── README.md
     │       ├── agents.ts
-    │       └── index.ts
+    │       ├── index.ts
+    │       └── readonly-bash.ts
     └── skills/
         ├── benchmark-checklist/SKILL.md
         ├── blast-radius/SKILL.md
@@ -37,7 +38,7 @@ Personal configuration for [Pi Coding Agent](https://www.npmjs.com/package/@eare
 - `agent/settings.json`: provider and model defaults, compaction settings, and Pi packages. It contains no credentials.
 - `agent/agents/reviewer.md`: read-only reviewer role for the pre-push review gate.
 - `agent/extensions/tokens-per-second.ts`: shows live generation speed and last-message speed in the status line.
-- `agent/extensions/subagent/`: runs delegated tasks in separate Pi processes with isolated context.
+- `agent/extensions/subagent/`: runs delegated tasks in separate Pi processes with isolated context. It enforces a read-only tool set for the `reviewer` role.
 - `agent/skills/`: skills loaded on demand by intent.
 
 Pi installs the git packages listed in `settings.json` on startup.
