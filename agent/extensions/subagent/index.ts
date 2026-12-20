@@ -17,6 +17,7 @@ import { spawn } from "node:child_process";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
+import { fileURLToPath } from "node:url";
 import type { AgentToolResult, ThinkingLevel } from "@earendil-works/pi-agent-core";
 import type { Message } from "@earendil-works/pi-ai";
 import { StringEnum } from "@earendil-works/pi-ai";
@@ -393,7 +394,9 @@ async function runSingleAgent(
 	if (inheritsDispatchConfig && dispatchDefaults.thinkingLevel) {
 		args.push("--thinking", dispatchDefaults.thinkingLevel);
 	}
-	if (agent.tools && agent.tools.length > 0) args.push("--tools", agent.tools.join(","));
+	if (agent.readonly) args.push("--no-extensions", "--extension", readonlyBashExtensionPath);
+	const tools = resolveAgentTools(agent);
+	if (tools && tools.length > 0) args.push("--tools", tools.join(","));
 
 	let tmpPromptDir: string | null = null;
 	let tmpPromptPath: string | null = null;
@@ -594,6 +597,15 @@ const AgentScopeSchema = StringEnum(["user", "project", "both"] as const, {
 		'Which agent directories to use. Default: "both" includes project roles from .agents/agents, which require interactive confirmation.',
 	default: "both",
 });
+
+const readonlyBashExtensionPath = path.join(path.dirname(fileURLToPath(import.meta.url)), "readonly-bash.ts");
+const readonlyToolAllowlist = ["read", "grep", "find", "ls", "readonly_bash"];
+
+function resolveAgentTools(agent: AgentConfig): string[] | undefined {
+	if (!agent.readonly) return agent.tools && agent.tools.length > 0 ? agent.tools : undefined;
+	const filtered = (agent.tools ?? []).filter((name) => readonlyToolAllowlist.includes(name));
+	return filtered.length > 0 ? filtered : readonlyToolAllowlist;
+}
 
 const SubagentParams = Type.Object({
 	agent: Type.Optional(Type.String({ description: "Name of the agent to invoke (for single mode)" })),

@@ -14,6 +14,7 @@ export interface AgentConfig {
 	description: string;
 	tools?: string[];
 	model?: string;
+	readonly?: boolean;
 	systemPrompt: string;
 	source: "user" | "project";
 	filePath: string;
@@ -37,6 +38,7 @@ type AgentFrontmatter = {
 	description?: unknown;
 	tools?: unknown;
 	model?: unknown;
+	readonly?: unknown;
 };
 
 /**
@@ -97,6 +99,7 @@ function loadAgentsFromDir(dir: string, source: "user" | "project"): AgentConfig
 			description: frontmatter.description,
 			tools: parseToolList(frontmatter.tools),
 			model: typeof frontmatter.model === "string" ? frontmatter.model : undefined,
+			readonly: frontmatter.readonly === true,
 			systemPrompt: body,
 			source,
 			filePath,

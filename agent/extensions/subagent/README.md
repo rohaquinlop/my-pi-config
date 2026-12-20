@@ -12,6 +12,8 @@ Local changes:
   the same name.
 - Project roles always require interactive confirmation. Non-interactive
   runs reject project roles.
+- Agents with `readonly: true` load `readonly-bash.ts` with `--no-extensions`.
+  They get the read-only `readonly_bash` tool instead of `bash`.
 
 Agent definitions are Markdown files with `name`, `description`, optional
-`tools`, and optional `model` frontmatter.
+`tools`, optional `model`, and optional `readonly` frontmatter.
