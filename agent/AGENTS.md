@@ -35,7 +35,7 @@ This gate applies in every repository before any push or pull request.
 - If `HEAD` changes for any reason after review, rerun a fresh review at the new `HEAD`.
 - For a follow-up review, pass the last reviewed SHA, prior findings, and target branch.
 - Ask the reviewer to review `<last-reviewed-sha>..HEAD` plus affected callers and invariants.
-- Record new findings outside that delta as deferred. They do not block the push unless the user promotes them.
+- Record new findings outside that follow-up scope as deferred. Blocking findings inside it still block the push.
 - After two finding rounds, check convergence. Escalate if findings do not shrink or scope grows.
 - At escalation, ask the user to continue, split the change, or defer non-blocking findings.
 - If many necessary fixes remain, split the branch or issue. Review each part with its own gate.
