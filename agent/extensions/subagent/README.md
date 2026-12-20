@@ -10,8 +10,9 @@ Local changes:
 - Project roles load from `.agents/agents/*.md` in the target repository.
   The default agent scope is `both`. Project roles override user roles with
   the same name.
-- Project roles always require interactive confirmation. Non-interactive
-  runs reject project roles.
+- Project roles in a trusted project run without confirmation. In an
+  untrusted project, project roles require interactive confirmation.
+  Non-interactive runs reject unapproved project roles.
 - Agents with `readonly: true` load `readonly-bash.ts` with `--no-extensions`.
   They get the read-only `readonly_bash` tool instead of `bash`.
 

@@ -631,7 +631,7 @@ export default function (pi: ExtensionAPI) {
 			"Delegate tasks to specialized subagents with isolated context.",
 			"Modes: single (agent + task), parallel (tasks array), chain (sequential with {previous} placeholder).",
 			`Agent scope "user" loads from ${path.join(getAgentDir(), "agents")}.`,
-			`Project-local agents load from .agents/agents by default (agentScope "both") and require interactive confirmation.`,
+			`Project-local agents load from .agents/agents by default (agentScope "both"). Trusted projects skip confirmation; untrusted projects require interactive confirmation.`,
 		].join(" "),
 		parameters: SubagentParams,
 
@@ -690,7 +690,14 @@ export default function (pi: ExtensionAPI) {
 					}
 				}
 
-				const projectAgentsRequested = Array.from(projectAgentsByPath.values());
+				const trustedProjectAgentsDir =
+					ctx.isProjectTrusted() && discovery.projectAgentsDir
+						? fs.realpathSync(discovery.projectAgentsDir)
+						: undefined;
+				const projectAgentsRequested = Array.from(projectAgentsByPath.values()).filter(
+					(agent) =>
+						!trustedProjectAgentsDir || fs.realpathSync(path.dirname(agent.filePath)) !== trustedProjectAgentsDir,
+				);
 				if (projectAgentsRequested.length > 0) {
 					if (!ctx.hasUI) {
 						return {
