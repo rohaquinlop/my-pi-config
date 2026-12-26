@@ -329,6 +329,7 @@ interface ResolvedAgent {
 	agent?: AgentConfig;
 	available: AgentConfig[];
 	cwd: string;
+	projectAgentsDir: string | null;
 }
 
 function resolveAgent(defaultCwd: string, scope: AgentScope, name: string, cwd?: string): ResolvedAgent {
@@ -338,7 +339,48 @@ function resolveAgent(defaultCwd: string, scope: AgentScope, name: string, cwd?:
 		agent: discovery.agents.find((candidate) => candidate.name === name),
 		available: discovery.agents,
 		cwd: effectiveCwd,
+		projectAgentsDir: discovery.projectAgentsDir,
 	};
+}
+
+/**
+ * Resolve the shared git directory for a path. Main checkouts and linked
+ * worktrees of the same repository return the same directory.
+ */
+function gitCommonDir(startDir: string): string | null {
+	try {
+		let currentDir = fs.realpathSync(startDir);
+		while (true) {
+			const dotGit = path.join(currentDir, ".git");
+			if (fs.existsSync(dotGit)) {
+				if (fs.statSync(dotGit).isDirectory()) return fs.realpathSync(dotGit);
+				const match = /^gitdir:\s*(.+)$/m.exec(fs.readFileSync(dotGit, "utf-8").trim());
+				if (match) {
+					const gitDir = fs.realpathSync(path.resolve(currentDir, match[1].trim()));
+					const backrefFile = path.join(gitDir, "gitdir");
+					if (!fs.existsSync(backrefFile)) return null;
+					const backref = fs.realpathSync(path.resolve(gitDir, fs.readFileSync(backrefFile, "utf-8").trim()));
+					if (backref !== fs.realpathSync(dotGit)) return null;
+					const commonDirFile = path.join(gitDir, "commondir");
+					if (fs.existsSync(commonDirFile)) {
+						return fs.realpathSync(path.resolve(gitDir, fs.readFileSync(commonDirFile, "utf-8").trim()));
+					}
+					return gitDir;
+				}
+			}
+			const parentDir = path.dirname(currentDir);
+			if (parentDir === currentDir) return null;
+			currentDir = parentDir;
+		}
+	} catch {
+		return null;
+	}
+}
+
+function sameGitRepository(dirA: string, dirB: string): boolean {
+	const commonDirA = gitCommonDir(dirA);
+	if (commonDirA === null) return false;
+	return commonDirA === gitCommonDir(dirB);
 }
 
 function createUnstartedResult(
@@ -706,21 +748,23 @@ export default function (pi: ExtensionAPI) {
 				if (hasChain) selectedAgents = resolvedChain;
 				else if (hasTasks) selectedAgents = resolvedTasks;
 				else if (resolvedSingle) selectedAgents = [resolvedSingle];
-				const projectAgentsByPath = new Map<string, AgentConfig>();
-				for (const resolved of selectedAgents) {
-					if (resolved.agent?.source === "project") {
-						projectAgentsByPath.set(resolved.agent.filePath, resolved.agent);
-					}
-				}
-
 				const trustedProjectAgentsDir =
 					ctx.isProjectTrusted() && discovery.projectAgentsDir
 						? fs.realpathSync(discovery.projectAgentsDir)
 						: undefined;
-				const projectAgentsRequested = Array.from(projectAgentsByPath.values()).filter(
-					(agent) =>
-						!trustedProjectAgentsDir || fs.realpathSync(path.dirname(agent.filePath)) !== trustedProjectAgentsDir,
-				);
+				const isTrustedProjectAgentsDir = (projectAgentsDir: string | null): boolean => {
+					if (!ctx.isProjectTrusted() || !projectAgentsDir) return false;
+					if (trustedProjectAgentsDir && fs.realpathSync(projectAgentsDir) === trustedProjectAgentsDir) return true;
+					return sameGitRepository(projectAgentsDir, ctx.cwd);
+				};
+
+				const projectAgentsByPath = new Map<string, AgentConfig>();
+				for (const resolved of selectedAgents) {
+					if (resolved.agent?.source === "project" && !isTrustedProjectAgentsDir(resolved.projectAgentsDir)) {
+						projectAgentsByPath.set(resolved.agent.filePath, resolved.agent);
+					}
+				}
+				const projectAgentsRequested = Array.from(projectAgentsByPath.values());
 				if (projectAgentsRequested.length > 0) {
 					if (!ctx.hasUI) {
 						return {
