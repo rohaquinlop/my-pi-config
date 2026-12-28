@@ -70,8 +70,8 @@ Repeat until the issue is merged and closed, or a stop condition fires:
 5. Inspect subagent handoffs and the actual diff. Do not trust a summary alone.
 6. Commit locally with the repo's commit skill. Group changes by concern.
 7. Run the pre-push review gate from `AGENTS.md` at current `HEAD` with a fresh `reviewer` subagent and the `pre-push-review` skill.
-8. Fix all blocking findings in one commit. Rerun the check command. Run one fresh follow-up review with the last reviewed SHA, prior findings, and target branch.
-9. Push the branch. Open the PR with the repo's `create-pr` skill. Link the issue. Record the reviewed SHA/tree, scope, result, and deferred findings in the PR body. File each deferred non-blocking finding as a new issue unless the user explicitly says not to, and add the issue number to the PR body.
+8. Fix all blocking findings in one commit. Rerun the check command. Run a fresh follow-up review with the last reviewed SHA, prior findings, and target branch. Repeat until no blocking finding remains at current `HEAD`.
+9. Push the branch. Open the PR with the repo's `create-pr` skill. Link the issue. Record the reviewed SHA/tree, scope endpoints, result, and deferred findings in the PR body. Follow the deferred-findings rule in Phase 5.
 10. Wait for CI in one bounded bash loop. Check status every 30–180 seconds until all checks complete. Treat a missing check list as pending. Do not spend one model turn per poll. Do not hammer the API.
 11. On a CI failure: read the failed job log, fix the cause, rerun the check command, commit, and run a fresh pre-push review at the new `HEAD`. Push and update the PR body. Repeat until CI is green.
 12. If the base branch moved, rebase or merge the base according to repo practice. Resolve conflicts, rerun the check command, and run a fresh review at the new `HEAD`. Push with `--force-with-lease` when history changed, and update the PR body SHAs.
@@ -121,7 +121,7 @@ After a merge:
 3. Remove the merged worktree and prune stale worktrees.
 4. Return to the next issue.
 
-Record deferred non-blocking findings in the PR body. File each deferred non-blocking finding as a new issue unless the user explicitly says not to. Do not wait for the user to ask. Record each issue number in the PR body and final report. Do not lose them.
+Deferred findings rule: record each deferred non-blocking finding in the PR body. File each one as a new issue unless the user explicitly says not to. Do not wait for the user to ask. Record each issue number in the PR body and final report. Do not lose them.
 
 ## Phase 6 — Final report
 
