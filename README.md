@@ -21,6 +21,7 @@ Personal configuration for [Pi Coding Agent](https://www.npmjs.com/package/@eare
     │       ├── index.ts
     │       └── readonly-bash.ts
     └── skills/
+        ├── autonomous-delivery/SKILL.md
         ├── benchmark-checklist/SKILL.md
         ├── blast-radius/SKILL.md
         ├── create-pr/SKILL.md
@@ -47,6 +48,7 @@ Pi installs the git packages listed in `settings.json` on startup.
 
 | Skill | Purpose |
 |---|---|
+| `autonomous-delivery` | Runs issues and PRs to merges without user input after one decision gate. |
 | `benchmark-checklist` | Vets a performance measurement before reporting or acting on it. |
 | `blast-radius` | Finds what a change could break elsewhere and proves it with real code. |
 | `create-pr` | Creates a GitHub PR or writes a PR description from the git diff. |
