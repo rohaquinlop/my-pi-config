@@ -51,7 +51,7 @@ git diff --find-renames "$MERGE_BASE..HEAD"
 
 Read the target branch's authoritative instructions, not the candidate's edited copies, when the branch modifies them:
 
-- root `AGENTS.md`, `CLAUDE.md`, or equivalent contributor instructions;
+- root `AGENTS.md` or equivalent contributor instructions;
 - `CONTRIBUTING.md`, PR templates, and docs on public API/compatibility;
 - every directory-specific instruction file governing a changed file.
 

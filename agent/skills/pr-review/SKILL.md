@@ -12,7 +12,7 @@ You review. You do not push to the author's branch unless I ask.
 2. Task contract: the linked issue, else the PR description. Write down what the PR must do and what it must not change.
 3. Read the whole PR discussion: top-level comments, review bodies and review threads. Note what is settled (a maintainer reply settles it). Do not reopen it.
 4. Make two temporary worktrees outside the repo:
-   - `POLICY_BASE`: the base branch tip. Its `CLAUDE.md` / `AGENTS.md` files are the rules.
+   - `POLICY_BASE`: the base branch tip. Its `AGENTS.md` files are the rules.
    - `HEAD`: the PR head SHA. Use it to run checks and reproduce claims.
 5. Run the repo's own checks on `HEAD` (tests, lint, type check) when they are cheap. Record each command and its result.
 

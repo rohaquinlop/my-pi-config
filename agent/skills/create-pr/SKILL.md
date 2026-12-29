@@ -17,7 +17,7 @@ If the user only asks for a description (e.g. "summarize the branch changes", "w
 
 Before generating anything, check for repo-local rules:
 
-- root `AGENTS.md`, `CLAUDE.md`, or `CONTRIBUTING.md`
+- root `AGENTS.md` or `CONTRIBUTING.md`
 - `.github/pull_request_template.md` (or another PR template)
 - repo-local PR workflow skills (for example `pushing-commits-to-the-repo`)
 
